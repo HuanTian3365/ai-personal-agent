@@ -15,7 +15,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "devw": "electron-vite dev --watch --remoteDebuggingPort 9223",
-    "mcp": "node mcp/panel.mjs",
+    "mcp": "node mcp/panel/index.mjs",
     "test": "tsx",
     "test:electron": "electron node_modules/tsx/dist/cli.mjs",
     "build": "pnpm run typecheck && electron-vite build",
