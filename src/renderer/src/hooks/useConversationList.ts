@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
 import { agentApi, conversationApi, expandApi } from '@renderer/lib/ipc'
-import { useNavigate } from 'react-router'
 import type {
-  GroupCreateReq,
-  GroupCreateOutput,
+  ConversationCreateFun,
+  ConversationPinFun,
+  ConversationReorderFun,
+  GroupCreateFun,
   GroupDeleteFun,
+  GroupExpandFun,
   GroupRenameFun,
+  GroupReorderFun,
   ToAsync
 } from '@shared/types/ipcContract'
 
@@ -23,28 +26,27 @@ export interface UseWorkspaceListResult {
   isLoading: boolean
   /** 错误信息 */
   error: string | null
-  /** 新建分组 */
-  createGroup: (request: GroupCreateReq) => Promise<GroupCreateOutput>
+  /** 新建分组 | 名字与签名对齐 ipcContract，本层不另起一套 */
+  groupCreate: ToAsync<GroupCreateFun>
   /** 分组展开|收起 */
-  toggleGroupOpen: (id: string, open: boolean) => Promise<void>
-  /** 新建一个对话并跳转 */
-  addConversation: (groupId: string | null) => Promise<void>
+  groupExpand: ToAsync<GroupExpandFun>
+  /** 新建对话 | 返回新建出来的 id，跳转由调用方决定 */
+  conversationCreate: ToAsync<ConversationCreateFun>
   /** 重命名分组 */
   groupRename: ToAsync<GroupRenameFun>
   /** 删除分组 */
   groupDelete: ToAsync<GroupDeleteFun>
   /** 分组重排 | 先改本地顺序再落库 失败翻回原顺序 */
-  groupReorder: (workspaceId: string, ids: string[]) => Promise<void>
+  groupReorder: ToAsync<GroupReorderFun>
+  /** 置顶 / 取消置顶 */
+  conversationPin: ToAsync<ConversationPinFun>
+  /** 组内重排 | 先改本地顺序再落库 失败翻回原顺序 */
+  conversationReorder: ToAsync<ConversationReorderFun>
 }
 
 /** 一个工作区下的分组节点；默认分组（未分组）也占一个位置 */
 export interface GroupNode {
-  /**
-   * 分组唯一标识，直接用分组记录 id；默认分组为 '<workspaceId>:ungrouped'。
-   * 同时当 React key 和「切换展开」的入参，所以必须是库里真实存在的分组 id：
-   * groupExpand 按 id 更新，传一个只在渲染层存在的虚拟 key 会静默更新 0 行，
-   * 界面上表现为「点了没反应」，且不会报错。
-   */
+  /** 分组唯一标识，直接用分组记录 id；默认分组为 '<workspaceId>:ungrouped' */
   key: string
   title: string
   /** 该分组 id；默认分组传 null（未分组对话的 group_id 就是 NULL） */
@@ -76,7 +78,6 @@ export interface WorkspaceSection {
  * 怎么把三段数据摆成树，写在文件末尾的 buildWorkspaceSections 里，这里只负责拿数据和改数据。
  */
 export function useConversationList(): UseWorkspaceListResult {
-  const navigate = useNavigate()
   // 工作区|分组|对话
   const [workspaces, setWorkspaces] = useState<HYWorkspace[]>([])
   const [groups, setGroups] = useState<HYGroup[]>([])
@@ -130,21 +131,16 @@ export function useConversationList(): UseWorkspaceListResult {
   /** ====================  方法  ==================== */
 
   /** 新增分组 */
-  const createGroup = useCallback(
-    async (request: GroupCreateReq): Promise<GroupCreateOutput> => {
+  const groupCreate = useCallback<ToAsync<GroupCreateFun>>(
+    async (request) => {
       // 不绑目录就不用校验路径
       if (request.path) {
         const checked = await expandApi.validPath({ path: request.path })
-        // 路径不存在就是失败 | 原因直接贴到路径框下面
-        if (!checked.success) {
-          return { success: false, error: { path: checked.error } }
-        }
+        // 路径不存在就是失败 | 一句话原样交出去 提示由调用方决定
+        if (!checked.success) return { success: false, error: checked.error }
       }
       const res = await conversationApi.groupCreate(request)
-      // main只给一句话 这里按输入框分开贴 | 名称类的错统一落到另一个框下面
-      if (!res.success) {
-        return { success: false, error: { another: res.error } }
-      }
+      if (!res.success) return res
       await refresh()
       setError(null)
       return { success: true, data: undefined }
@@ -152,35 +148,33 @@ export function useConversationList(): UseWorkspaceListResult {
     [refresh]
   )
 
-  /** 新建对话 */
-  const addConversation = useCallback(
-    async (groupId: string | null): Promise<void> => {
-      // 新建对话
-      const res = await conversationApi.conversationCreate({ groupId })
-      if (!res.success) {
-        setError(res.error)
-        return
-      }
+  /** 新建对话 | 只负责建出来并让它在侧栏看得见，跳转交给调用方 */
+  const conversationCreate = useCallback<ToAsync<ConversationCreateFun>>(
+    async (request) => {
+      const res = await conversationApi.conversationCreate(request)
+      // 失败原样交出去 不在这里提示
+      if (!res.success) return res
       const created = res.data
       // 对话落在哪条分组上 | groupId为null时落该工作区的默认分组 按defaultFlag找不拼id
       const target =
-        groupId === null
+        request.groupId === null
           ? groups.find((g) => g.defaultFlag && g.workspaceId === created.workspaceId)
-          : groups.find((g) => g.id === groupId)
+          : groups.find((g) => g.id === request.groupId)
       // 收起就先展开 否则新对话建好了侧栏看不见
       // 展开失败不阻断 对话已经落地 最多是侧栏要手动点开
       if (target !== undefined && target.openStatus === false) {
         await conversationApi.groupExpand({ id: target.id, open: true })
       }
-      // 刷新
       await refresh()
-      navigate(`/chat/${created.id}`)
+      setError(null)
+      return { success: true, data: created }
     },
-    [groups, navigate, refresh]
+    [groups, refresh]
   )
 
   /** 分组展开状态切换 */
-  const toggleGroupOpen = useCallback(async (id: string, open: boolean): Promise<void> => {
+  const groupExpand = useCallback<ToAsync<GroupExpandFun>>(async (request) => {
+    const { id, open } = request
     const flip = (target: boolean): void => {
       setGroups((prev) => prev.map((g) => (g.id === id ? { ...g, openStatus: target } : g)))
     }
@@ -190,9 +184,10 @@ export function useConversationList(): UseWorkspaceListResult {
     if (!res.success) {
       flip(!open)
       setError(res.error)
-      return
+    } else {
+      setError(null)
     }
-    setError(null)
+    return res
   }, [])
 
   /** 重命名分组 */
@@ -221,8 +216,9 @@ export function useConversationList(): UseWorkspaceListResult {
   )
 
   /** 分组重排 */
-  const groupReorder = useCallback(
-    async (workspaceId: string, ids: string[]): Promise<void> => {
+  const groupReorder = useCallback<ToAsync<GroupReorderFun>>(
+    async (request) => {
+      const { workspaceId, ids } = request
       // 按新顺序重算 sortIndex | 侧栏按它降序排 所以改字段就等于改顺序
       const rank = new Map(ids.map((id, index) => [id, ids.length - index]))
       const apply = (next: Map<string, number>): void => {
@@ -245,24 +241,79 @@ export function useConversationList(): UseWorkspaceListResult {
       if (!res.success) {
         apply(backup)
         setError(res.error)
-        return
+      } else {
+        setError(null)
       }
-      setError(null)
+      return res
     },
     [groups]
+  )
+
+  /** 置顶 / 取消置顶 */
+  const conversationPin = useCallback<ToAsync<ConversationPinFun>>(
+    async (request) => {
+      const res = await conversationApi.conversationPin(request)
+      // 置顶会同时改 pinned_flag 和 sort_index，两个字段都影响展示顺序
+      // 本地推一遍容易和数据层对不上，成功后整棵重拉最省事也最准
+      if (res.success) await refresh()
+      return res
+    },
+    [refresh]
+  )
+
+  /** 会话重排 */
+  const conversationReorder = useCallback<ToAsync<ConversationReorderFun>>(
+    async (request) => {
+      const { groupId, ids } = request
+      // 显示第1的得 n | 与数据层同一套口径
+      const rank = new Map(ids.map((id, index) => [id, ids.length - index]))
+      const apply = (next: Map<string, number>): void => {
+        setConversations((prev) =>
+          prev.map((c) => (next.has(c.id) ? { ...c, sortIndex: next.get(c.id) ?? c.sortIndex } : c))
+        )
+      }
+      // 先记原值 失败要翻回去 免得界面和库里对不上
+      const backup = new Map(
+        conversations.filter((c) => rank.has(c.id)).map((c) => [c.id, c.sortIndex] as const)
+      )
+      apply(rank)
+      const res = await conversationApi.conversationReorder({ groupId, ids })
+      if (!res.success) {
+        apply(backup)
+        setError(res.error)
+      } else {
+        setError(null)
+      }
+      return res
+    },
+    [conversations]
   )
 
   return {
     sections,
     isLoading,
     error,
-    createGroup,
-    addConversation,
-    toggleGroupOpen,
+    groupCreate,
+    groupExpand,
+    conversationCreate,
     groupRename,
     groupDelete,
-    groupReorder
+    groupReorder,
+    conversationPin,
+    conversationReorder
   }
+}
+
+/**
+ * 组内显示顺序
+ *
+ * 排序键是 (pinnedFlag, sortIndex) 都降序：置顶段恒在最前，段内按手动顺序。
+ * 时间只做展示，不参与排序。
+ * 单独抽出来是因为两个分组取对话的地方都要排，抄两份迟早会漂。
+ */
+function compareConversation(a: HYConversation, b: HYConversation): number {
+  if (a.pinnedFlag !== b.pinnedFlag) return a.pinnedFlag ? -1 : 1
+  return b.sortIndex - a.sortIndex
 }
 
 /** 构建侧边栏树状数据：工作区 → 分组 → 对话 */
@@ -284,7 +335,7 @@ function buildWorkspaceSections(
         isDefault: false,
         path: group.path,
         isOpen: group.openStatus,
-        conversations: conversations.filter((c) => c.groupId === group.id)
+        conversations: conversations.filter((c) => c.groupId === group.id).sort(compareConversation)
       }))
 
     // 默认分组（未分组）最后 push，所以永远排在同工作区末尾
@@ -297,9 +348,9 @@ function buildWorkspaceSections(
         isDefault: true,
         path: null,
         isOpen: virtual.openStatus,
-        conversations: conversations.filter(
-          (c) => c.groupId === null && c.workspaceId === workspace.id
-        )
+        conversations: conversations
+          .filter((c) => c.groupId === null && c.workspaceId === workspace.id)
+          .sort(compareConversation)
       })
     }
     return { workspace, groups: nodes }

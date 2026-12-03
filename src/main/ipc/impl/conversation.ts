@@ -129,6 +129,37 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
     }
     return getRepository().conversationInfo({ id })
   })
+  // 置顶 / 取消置顶
+  ipcMain.handle(IPC.conversation.pin, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { id, pinned } = fields
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { success: false, error: '对话id不合法' }
+    }
+    if (typeof pinned !== 'boolean') {
+      return { success: false, error: '置顶状态必须是布尔值' }
+    }
+    return getRepository().conversationPin({ id, pinned })
+  })
+  // 组内重排
+  ipcMain.handle(IPC.conversation.reorder, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { groupId, ids } = fields
+    if (groupId !== null && (typeof groupId !== 'string' || groupId.trim() === '')) {
+      return { success: false, error: '分组id必须是非空字符串或null' }
+    }
+    if (!Array.isArray(ids)) return { success: false, error: '对话顺序必须是数组' }
+    if (ids.some((id) => typeof id !== 'string' || id.trim() === '')) {
+      return { success: false, error: '对话顺序里存在不合法的对话id' }
+    }
+    // 重复项会让数据层的集合比对失效 提前拦下
+    if (new Set(ids).size !== ids.length) {
+      return { success: false, error: '对话顺序里存在重复的对话id' }
+    }
+    return getRepository().conversationReorder({ groupId, ids: ids as string[] })
+  })
   /** ====================  消息  ==================== */
   // 消息列表
   // getHistoryMessage读的是checkpoint快照 天生异步 | 必须await再装进data

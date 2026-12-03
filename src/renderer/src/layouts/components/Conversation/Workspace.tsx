@@ -11,35 +11,52 @@ import WorkspaceHeader from './WorkspaceHeader'
 import { CircleX, Loader } from 'lucide-react'
 import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
-import type { GroupDeleteFun, GroupRenameFun, ToAsync } from '@shared/types/ipcContract'
+import type {
+  ConversationCreateFun,
+  ConversationPinFun,
+  ConversationReorderFun,
+  GroupDeleteFun,
+  GroupExpandFun,
+  GroupRenameFun,
+  GroupReorderFun,
+  ToAsync
+} from '@shared/types/ipcContract'
 
 /**
  * 侧栏内容区 三层渲染: 工作区(SidebarGroup区块) -> 分组(Group) -> 对话(Item)
  * 领域是整棵树 不是单指会话 | 所以内部成员各用本级名字 不再共享Conversation前缀
+ * 回调和 ipcContract 同名(域+动作)，本层只负责往下传 不另起一套名字
  */
 interface Props {
   /** 每个工作区一个区块 */
   sections: WorkspaceSection[]
   isLoading: boolean
   error: string | null
-  onAddConversation: (groupId: string | null) => Promise<void>
-  onAddGroup: (workspace: HYWorkspace) => void
-  onToggleOpen: (id: string, open: boolean) => Promise<void>
+  /** 新建对话 | 失败提示与跳转由最里层的行自己做 */
+  onConversationCreate: ToAsync<ConversationCreateFun>
+  /** 请求新建分组：打开弹窗，真正落库由 Sidebar 那头做 */
+  onGroupCreateRequest: (workspace: HYWorkspace) => void
+  /** 分组展开 | 收起 */
+  onGroupExpand: ToAsync<GroupExpandFun>
   onGroupRename: ToAsync<GroupRenameFun>
   onGroupDelete: ToAsync<GroupDeleteFun>
-  onGroupReorder: (workspaceId: string, ids: string[]) => Promise<void>
+  onGroupReorder: ToAsync<GroupReorderFun>
+  onConversationPin: ToAsync<ConversationPinFun>
+  onConversationReorder: ToAsync<ConversationReorderFun>
 }
 
 export default function Workspace({
   sections,
   isLoading,
   error,
-  onAddConversation,
-  onAddGroup,
-  onToggleOpen,
+  onConversationCreate,
+  onGroupCreateRequest,
+  onGroupExpand,
   onGroupRename,
   onGroupDelete,
-  onGroupReorder
+  onGroupReorder,
+  onConversationPin,
+  onConversationReorder
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -68,7 +85,7 @@ export default function Workspace({
         <SidebarGroup className="py-0" key={section.workspace.id}>
           <WorkspaceHeader
             title={section.workspace.title}
-            onAddGroup={() => onAddGroup(section.workspace)}
+            onAddGroup={() => onGroupCreateRequest(section.workspace)}
           />
           <SidebarGroupContent>
             <SidebarMenu>
@@ -80,11 +97,13 @@ export default function Workspace({
               <WorkspaceGroupList
                 workspaceId={section.workspace.id}
                 groups={section.groups}
-                onAddConversation={onAddConversation}
-                onToggleOpen={onToggleOpen}
+                onConversationCreate={onConversationCreate}
+                onGroupExpand={onGroupExpand}
                 onGroupRename={onGroupRename}
                 onGroupDelete={onGroupDelete}
                 onGroupReorder={onGroupReorder}
+                onConversationPin={onConversationPin}
+                onConversationReorder={onConversationReorder}
               />
             </SidebarMenu>
           </SidebarGroupContent>

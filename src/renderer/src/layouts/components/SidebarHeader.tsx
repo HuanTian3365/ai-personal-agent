@@ -5,15 +5,33 @@ import {
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import { Plus } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import iconUrl from '@renderer/assets/icon.png'
+import type { ConversationCreateFun, ToAsync } from '@shared/types/ipcContract'
 
 interface Props {
   isLoading: boolean
-  onAddConversation: (groupId: string | null) => Promise<void>
+  /** 新建对话 | 未分组传 groupId: null | 失败提示、成功跳转都由这里决定 */
+  onConversationCreate: ToAsync<ConversationCreateFun>
 }
 
-export default function SidebarHeader({ isLoading, onAddConversation }: Props): React.JSX.Element {
+export default function SidebarHeader({
+  isLoading,
+  onConversationCreate
+}: Props): React.JSX.Element {
+  const navigate = useNavigate()
+
+  /** 新建一条未分组对话并跳过去 */
+  async function handleCreate(): Promise<void> {
+    const res = await onConversationCreate({ groupId: null })
+    if (!res.success) {
+      toast.error(res.error)
+      return
+    }
+    navigate(`/chat/${res.data.id}`)
+  }
+
   return (
     <SidebarHeaderShell className="pb-0">
       <SidebarMenu>
@@ -34,7 +52,7 @@ export default function SidebarHeader({ isLoading, onAddConversation }: Props): 
           <SidebarMenuButton
             disabled={isLoading}
             className="bg-[#aaaaaa33] mt-4"
-            onClick={() => void onAddConversation(null)}
+            onClick={() => void handleCreate()}
           >
             <div className="w-full flex justify-center items-center gap-2">
               <Plus />

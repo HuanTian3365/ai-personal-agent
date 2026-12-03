@@ -2,7 +2,9 @@ import * as React from 'react'
 import { NavLink } from 'react-router'
 import { Archive, Copy, GitFork, MoreHorizontal, Pencil, Pin } from 'lucide-react'
 import { toast } from 'sonner'
-import { SidebarMenuSubButton } from '@renderer/components/ui/sidebar'
+import { useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { SidebarMenuSubButton, SidebarMenuSubItem } from '@renderer/components/ui/sidebar'
 import { Button } from '@renderer/components/ui/button'
 import {
   DropdownMenu,
@@ -28,24 +30,21 @@ import type { HYConversation } from '@shared/types/hyEntity'
 interface Props {
   /** 会话行数据 */
   conversation: HYConversation
-  /** 置顶态 | 段②前没有真数据 不传即未置顶 */
-  pinned?: boolean
   onPin?: (id: string, next: boolean) => void
   onArchive?: (id: string) => void
   onRename?: (id: string) => void
   onFork?: (id: string) => void
+  /** 拖动时另一段的行直接退出排序 | 不让位也不当落点 */
+  reorderDisabled?: boolean
 }
-
-/** 临时: 置顶后的样子没法从库里拿到 想看就把这里改成 true 段②接 pinned_flag 时整段删掉 */
-const PREVIEW_PINNED = false
 
 export default function Item({
   conversation,
-  pinned,
   onPin,
   onArchive,
   onRename,
-  onFork
+  onFork,
+  reorderDisabled
 }: Props): React.JSX.Element {
   /**
    * 这一行的「现在」
@@ -57,7 +56,20 @@ export default function Item({
   const refreshNow = React.useCallback((): void => {
     setNow(Date.now())
   }, [])
-  const isPinned = pinned ?? PREVIEW_PINNED
+  const isPinned = conversation.pinnedFlag
+  /**
+   * 更多菜单是否打开
+   *
+   * 必须受控：菜单打开后焦点进了菜单，鼠标离开这一行，三个按钮会跟着收起来，
+   * 作为锚点的那颗按钮一旦 display:none，下拉菜单就失去定位基准掉到窗口左上角。
+   * 打开期间让按钮组保持可见（li 上挂 data-menu-open，下面用 group-data 选择）。
+   */
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  /** 拖动排序 | 挂在整行(li)上 按下移动超过阈值才算拖 轻点仍是进入对话 */
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: conversation.id,
+    disabled: reorderDisabled === true
+  })
 
   /** 没接后端时统一走这句 不要静默无响应 */
   const notReady = (action: string): void => {
@@ -78,7 +90,19 @@ export default function Item({
   }
 
   return (
-    <>
+    <SidebarMenuSubItem
+      ref={setNodeRef}
+      className="pr-0"
+      data-menu-open={menuOpen ? 'true' : undefined}
+      style={{
+        // 另一段的行：dnd-kit 照样会算出位移，但不采用 —— 拖动时它应该纹丝不动
+        transform: reorderDisabled === true ? undefined : CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 20 : undefined,
+        opacity: isDragging ? 0.6 : undefined
+      }}
+      {...listeners}
+    >
       <SidebarMenuSubButton
         className="relative pr-20 [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"
         title={conversation.title}
@@ -91,9 +115,10 @@ export default function Item({
       {/* 静息态: 时间 + 置顶标记 | 与三个按钮同一套定位 悬浮时整组让出来
           没钉时时间贴最右 有钉时在钉左边 间距与按钮之间一致(gap-0.5)
           -translate-x-px 抵掉 SidebarMenuSub 自带的 translate-x-px 右对齐到分组行那条基准线 */}
-      <div className="pointer-events-none absolute inset-y-0 right-1 flex -translate-x-px items-center gap-0.5 group-hover/menu-sub-item:invisible group-has-focus-visible/menu-sub-item:invisible">
+      <div className="pointer-events-none absolute inset-y-0 right-1 flex -translate-x-px items-center gap-0.5 group-hover/menu-sub-item:invisible group-has-focus-visible/menu-sub-item:invisible group-data-[menu-open]/menu-sub-item:invisible">
         <span className="text-[11px] leading-none tabular-nums text-muted-foreground">
-          {relativeTime(conversation.updatedAt, now)}
+          {/* 最后一条消息的时间 | 一条消息都没有的空对话回落创建时间 */}
+          {relativeTime(conversation.lastMessageAt ?? conversation.createdAt, now)}
         </span>
         {isPinned && (
           <span
@@ -106,9 +131,11 @@ export default function Item({
       </div>
 
       {/* 三个操作 | 悬浮或键盘聚焦才出现 顺序从左到右 更多 / 归档 / 置顶
-          inset-y-0 + items-center 让按钮跟行高等高居中 不写死 top 偏移 */}
-      <div className="absolute inset-y-0 right-1 hidden -translate-x-px items-center gap-0.5 group-hover/menu-sub-item:flex group-has-focus-visible/menu-sub-item:flex">
-        <DropdownMenu>
+          inset-y-0 + items-center 让按钮跟行高等高居中 不写死 top 偏移
+          用 invisible 而不是 hidden：display:none 会让「更多」按钮作为菜单锚点失去尺寸，
+          菜单关闭动画期间就会先闪到窗口左上角；visibility 隐藏仍保留 rect 和位置 */}
+      <div className="pointer-events-none invisible absolute inset-y-0 right-1 flex -translate-x-px items-center gap-0.5 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:visible group-has-focus-visible/menu-sub-item:pointer-events-auto group-has-focus-visible/menu-sub-item:visible group-data-[menu-open]/menu-sub-item:pointer-events-auto group-data-[menu-open]/menu-sub-item:visible">
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
             render={<Button variant="ghost" size="icon-xs" aria-label="更多" onClick={holdClick} />}
           >
@@ -166,6 +193,6 @@ export default function Item({
           <Pin className={isPinned ? 'fill-current' : undefined} />
         </Button>
       </div>
-    </>
+    </SidebarMenuSubItem>
   )
 }

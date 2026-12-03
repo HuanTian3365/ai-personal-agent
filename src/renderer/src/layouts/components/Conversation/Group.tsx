@@ -13,12 +13,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@renderer/components/ui/collapsible'
-import {
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubItem
-} from '@renderer/components/ui/sidebar'
+import { SidebarMenuButton, SidebarMenuItem, SidebarMenuSub } from '@renderer/components/ui/sidebar'
 import Item from './Item'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
 import {
@@ -33,37 +28,134 @@ import { conversationApi } from '@renderer/lib/ipc'
 import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
-import { useState } from 'react'
-import { useSortable } from '@dnd-kit/sortable'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import {
+  useSortable,
+  SortableContext,
+  arrayMove,
+  verticalListSortingStrategy
+} from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { GroupDeleteFun, GroupRenameFun, ToAsync } from '@shared/types/ipcContract'
+import { DndContext, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core'
+import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
+import type {
+  ConversationCreateFun,
+  ConversationPinFun,
+  ConversationReorderFun,
+  GroupDeleteFun,
+  GroupExpandFun,
+  GroupRenameFun,
+  ToAsync
+} from '@shared/types/ipcContract'
 
 /** 第二层分组的行: 可折叠 展开后列出该分组下的对话(第三层) */
 interface Props {
   /** 分组节点 */
   group: GroupNode
-  /** 新建对话 */
-  onAddConversation: (groupId: string | null) => Promise<void>
-  /** 切换展开状态 */
-  onToggleOpen: (id: string, open: boolean) => Promise<void>
+  /** 新建对话 | 返回新建出来的 id，提示与跳转这里自己做 */
+  onConversationCreate: ToAsync<ConversationCreateFun>
+  /** 分组展开 | 收起 */
+  onGroupExpand: ToAsync<GroupExpandFun>
   onGroupRename: ToAsync<GroupRenameFun>
   onGroupDelete: ToAsync<GroupDeleteFun>
+  onConversationPin: ToAsync<ConversationPinFun>
+  onConversationReorder: ToAsync<ConversationReorderFun>
 }
 
 export default function Group({
   group,
-  onAddConversation,
-  onToggleOpen,
+  onConversationCreate,
+  onGroupExpand,
   onGroupRename,
-  onGroupDelete
+  onGroupDelete,
+  onConversationPin,
+  onConversationReorder
 }: Props): React.JSX.Element {
+  const navigate = useNavigate()
+  /** 重命名弹窗 */
   const [renameFlag, setRenameFlag] = useState(false)
+  /** 删除弹窗 */
   const [deleteFlag, setDeleteFlag] = useState(false)
+
   /** 拖动排序 | 整块(标题行 + 展开的子对话)一起动 默认分组恒末尾不注册 */
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: group.key,
     disabled: group.isDefault
   })
+  /** 对话层拖动 | 与分组层各用一套 DndContext：拖标题行是分组 拖对话行是组内换位 */
+  const conversationSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+  )
+  /** 组内对话的界面顺序 | SortableContext 与松手换算共用这一份，不各算一次 */
+  const conversationIds = useMemo(
+    () => group.conversations.map((conversation) => conversation.id),
+    [group.conversations]
+  )
+  /**
+   * 拖动源所在段 | null = 没在拖
+   *
+   * 与分组层同一套手法：分组那边是「默认分组不进 sortable 列表，既不能拖也当不了落点」，
+   * 这里对应「非同段的行全段退出」—— 不参与落点、也不跟着让位。
+   *
+   * 为什么不用收窄 items 的办法：实测在 dragStart 里改 items 会让 dnd-kit 重新注册、
+   * 拖拽当场中断。所以两件事分开做——
+   * 1. 不当落点：那一行 useSortable(disabled)，它不是 droppable，over 落不上去
+   * 2. 不让位：那一行照旧被 dnd-kit 算位移，但样式里不采用（见 Item 的 style）
+   */
+  const [conversationDragPinned, setConversationDragPinned] = useState<boolean | null>(null)
+
+  /** 记住拖动源在哪一段 好让另一段的行直接退出拖动 */
+  function handleConversationDragStart(event: DragStartEvent): void {
+    const row = group.conversations.find((conversation) => conversation.id === event.active.id)
+    setConversationDragPinned(row?.pinnedFlag ?? null)
+  }
+
+  /**
+   * 对话拖动松手 | 提交该组完整显示顺序
+   *
+   * 提交的是整段顺序(含已归档的)，数据层按集合比对，缺一个会整段拒绝。
+   * 同段判断在拖动开始就该生效(见 conversationDragPinned)，这里只留一道兜底。
+   */
+  function handleConversationDragEnd(event: DragEndEvent): void {
+    setConversationDragPinned(null)
+    const { active, over } = event
+    if (over === null || active.id === over.id) return
+    const from = conversationIds.indexOf(String(active.id))
+    const to = conversationIds.indexOf(String(over.id))
+    if (from === -1 || to === -1) return
+    if (group.conversations[from].pinnedFlag !== group.conversations[to].pinnedFlag) return
+    void onConversationReorder({
+      groupId: group.groupId,
+      ids: arrayMove(conversationIds, from, to)
+    })
+  }
+
+  /** 置顶 / 取消置顶 | 行组件只给 id 和下一个状态 这里包成契约入参 */
+  function handleConversationPin(id: string, next: boolean): void {
+    void onConversationPin({ id, pinned: next })
+  }
+
+  /** 在本组新建一条对话 | 建失败给提示，建成功就跳过去 */
+  async function handleCreateConversation(): Promise<void> {
+    const res = await onConversationCreate({ groupId: group.groupId })
+    if (!res.success) {
+      toast.error(res.error)
+      return
+    }
+    navigate(`/chat/${res.data.id}`)
+  }
+
+  /** 显示分组目录 */
+  async function openGroupFolder(): Promise<void> {
+    const path = group.path
+    if (path == null) return
+    // 走Result不抛 | 失败自己弹一句
+    const res = await conversationApi.groupOpenFolder({ path })
+    if (!res.success) toast.error(`打开失败: ${res.error}`)
+  }
+
   /** 显示图标 */
   function showIcon(): React.JSX.Element {
     if (group.isDefault) {
@@ -73,18 +165,6 @@ export default function Group({
     } else {
       return group.isOpen ? <FolderOpen /> : <Folder />
     }
-  }
-  /** 重命名分组 */
-
-  /** 删除分组 */
-
-  /** 显示分组目录 */
-  async function openGroupFolder(): Promise<void> {
-    const path = group.path
-    if (path == null) return
-    // 走Result不抛 | 失败自己弹一句
-    const res = await conversationApi.groupOpenFolder({ path })
-    if (!res.success) toast.error(`打开失败: ${res.error}`)
   }
 
   return (
@@ -97,11 +177,15 @@ export default function Group({
         zIndex: isDragging ? 20 : undefined,
         opacity: isDragging ? 0.6 : undefined
       }}
-      {...listeners}
     >
-      <Collapsible open={group.isOpen} onOpenChange={(open) => void onToggleOpen(group.key, open)}>
-        {/* 右侧要放两个按钮 给标题留够空间 否则长标题钻到按钮下面 */}
+      <Collapsible
+        open={group.isOpen}
+        onOpenChange={(open) => void onGroupExpand({ id: group.key, open })}
+      >
+        {/* 右侧要放两个按钮 给标题留够空间 否则长标题钻到按钮下面
+            拖动只从这一行起手：listeners 挂整块会和行内对话的拖动抢指针 */}
         <CollapsibleTrigger
+          {...listeners}
           title={group.title}
           className={group.isDefault ? undefined : 'pr-14'}
           render={<SidebarMenuButton />}
@@ -112,13 +196,31 @@ export default function Group({
         {/* 对话列表 */}
         <CollapsibleContent>
           {group.conversations.length > 0 && (
-            <SidebarMenuSub className="mr-0 pr-0">
-              {group.conversations.map((conversation) => (
-                <SidebarMenuSubItem className=" pr-0" key={conversation.id}>
-                  <Item conversation={conversation} />
-                </SidebarMenuSubItem>
-              ))}
-            </SidebarMenuSub>
+            <DndContext
+              sensors={conversationSensors}
+              // 指针必须落在某一行内才算命中 落在外面松手就什么都不改
+              collisionDetection={pointerWithin}
+              modifiers={[restrictToVerticalAxis]}
+              onDragStart={handleConversationDragStart}
+              onDragEnd={handleConversationDragEnd}
+              onDragCancel={() => setConversationDragPinned(null)}
+            >
+              <SortableContext items={conversationIds} strategy={verticalListSortingStrategy}>
+                <SidebarMenuSub className="mr-0 pr-0">
+                  {group.conversations.map((conversation) => (
+                    <Item
+                      key={conversation.id}
+                      conversation={conversation}
+                      onPin={handleConversationPin}
+                      reorderDisabled={
+                        conversationDragPinned !== null &&
+                        conversation.pinnedFlag !== conversationDragPinned
+                      }
+                    />
+                  ))}
+                </SidebarMenuSub>
+              </SortableContext>
+            </DndContext>
           )}
         </CollapsibleContent>
       </Collapsible>
@@ -146,7 +248,7 @@ export default function Group({
             variant="ghost"
             size="icon-xs"
             aria-label="新建对话"
-            onClick={() => void onAddConversation(group.groupId)}
+            onClick={() => void handleCreateConversation()}
           >
             <Plus />
           </Button>

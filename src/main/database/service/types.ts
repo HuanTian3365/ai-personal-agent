@@ -2,8 +2,10 @@ import type {
   ConversationCreateFun,
   ConversationInfoFun,
   ConversationListFun,
+  ConversationPinFun,
   ConversationReadExpandFun,
   ConversationReadTitleFun,
+  ConversationReorderFun,
   ConversationUpdateExpandFun,
   ConversationUpdateTitleFun,
   GroupCreateFun,
@@ -46,6 +48,10 @@ export interface DatabaseRepository {
   conversationList: ConversationListFun
   /** 新建会话 */
   conversationCreate: ConversationCreateFun
+  /** 置顶 / 取消置顶 | 顺带把 sort_index 提到组内最大 落对应段最前 */
+  conversationPin: ConversationPinFun
+  /** 组内重排 | 按显示顺序整段重写 sort_index */
+  conversationReorder: ConversationReorderFun
   /** 更新对话标题 | 标题生成后由core回写 */
   conversationUpdateTitle: ConversationUpdateTitleFun
   /** 获取对话信息 */

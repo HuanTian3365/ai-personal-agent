@@ -13,27 +13,31 @@ export default function Sidebar(): React.JSX.Element {
     sections,
     isLoading,
     error,
-    addConversation,
-    createGroup,
-    toggleGroupOpen,
+    groupCreate,
+    groupExpand,
+    conversationCreate,
     groupRename,
     groupDelete,
-    groupReorder
+    groupReorder,
+    conversationPin,
+    conversationReorder
   } = useConversationList()
   const [createTarget, setCreateTarget] = React.useState<HYWorkspace | null>(null)
   return (
     <SidebarShell>
-      <SidebarHeader onAddConversation={addConversation} isLoading={isLoading} />
+      <SidebarHeader onConversationCreate={conversationCreate} isLoading={isLoading} />
       <Workspace
         sections={sections}
         isLoading={isLoading}
         error={error}
-        onAddConversation={addConversation}
-        onAddGroup={setCreateTarget}
-        onToggleOpen={toggleGroupOpen}
+        onConversationCreate={conversationCreate}
+        onGroupCreateRequest={setCreateTarget}
+        onGroupExpand={groupExpand}
         onGroupRename={groupRename}
         onGroupDelete={groupDelete}
         onGroupReorder={groupReorder}
+        onConversationPin={conversationPin}
+        onConversationReorder={conversationReorder}
       />
       <CreateGroupDialog
         open={createTarget !== null}
@@ -42,7 +46,7 @@ export default function Sidebar(): React.JSX.Element {
           if (!open) setCreateTarget(null)
         }}
         onSubmit={(data) => {
-          return createGroup({ ...data, workspaceId: createTarget?.id })
+          return groupCreate({ ...data, workspaceId: createTarget?.id })
         }}
       />
       <SidebarFooter />

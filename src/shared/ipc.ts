@@ -42,7 +42,11 @@ export const IPC = {
   conversation: {
     list: 'conversation:list',
     create: 'conversation:create',
-    info: 'conversation:info'
+    info: 'conversation:info',
+    /** 置顶 / 取消置顶 */
+    pin: 'conversation:pin',
+    /** 按给定顺序整段重写该分组内对话的顺序 */
+    reorder: 'conversation:reorder'
   },
   /** 对话正文 */
   message: {

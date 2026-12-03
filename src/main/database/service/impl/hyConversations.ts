@@ -13,6 +13,8 @@ type ConversationMethods = Pick<
   DatabaseRepository,
   | 'conversationList'
   | 'conversationCreate'
+  | 'conversationPin'
+  | 'conversationReorder'
   | 'conversationUpdateTitle'
   | 'conversationInfo'
   | 'conversationReadTitle'
@@ -33,8 +35,16 @@ export function createConversationMethods(database: Database): ConversationMetho
     /** 会话列表 */
     conversationList() {
       try {
+        // 取全部(含已归档) 过滤交给渲染层 —— 以后做已归档回显时不用重拉
+        // last_message_at 是「这条对话最后一条消息的时间」 侧栏要用它当最后更新时间
+        // 走子查询而不是 JOIN: 一条对话只取一条消息 用 ix_message_recent 直接定位到末尾
         const rows = database
-          .prepare('SELECT * FROM hy_conversation ORDER BY group_id ASC, sort_index DESC')
+          .prepare(
+            `SELECT c.*,
+                    (SELECT MAX(m.created_at) FROM hy_message m WHERE m.conversation_id = c.id) AS last_message_at
+               FROM hy_conversation c
+              ORDER BY c.group_id ASC, c.sort_index DESC`
+          )
           .all()
         return { success: true, data: rows.map((r) => toConversation(r as Row)) }
       } catch (err) {
@@ -71,6 +81,65 @@ export function createConversationMethods(database: Database): ConversationMetho
         return { success: true, data: { id, workspaceId } }
       } catch (err) {
         return { success: false, error: errorText('新建会话', err) }
+      }
+    },
+    /**
+     * 置顶 / 取消置顶
+     *
+     * 置顶和取消置顶都把 sort_index 提到组内 MAX+1：
+     * 排序键是 (pinned_flag, sort_index)，同一个「提到最大」的动作，
+     * 置顶时落置顶段最前，取消时落普通段最前 —— 不需要两套取号逻辑。
+     *
+     * 不动 updated_at：那是内容修改时间，置顶只是视图状态。
+     */
+    conversationPin(request) {
+      try {
+        const row = database
+          .prepare('SELECT group_id FROM hy_conversation WHERE id = ?')
+          .get(request.id) as { group_id: string | null } | undefined
+        if (row === undefined) return { success: false, error: '会话不存在' }
+
+        const sortIndex = nextConversationSortIndex(database, row.group_id)
+        database
+          .prepare('UPDATE hy_conversation SET pinned_flag = ?, sort_index = ? WHERE id = ?')
+          .run(request.pinned ? 1 : 0, sortIndex, request.id)
+        return { success: true, data: undefined }
+      } catch (err) {
+        return { success: false, error: errorText('置顶会话', err) }
+      }
+    },
+    /**
+     * 会话重排 | 按显示顺序整段重写一个分组内的 sort_index
+     *
+     * 提交的 ids 必须覆盖该分组**全部**会话（含已归档的）：
+     * 缺一个就说明列表在拖动期间变了，整段拒绝比猜一个位置安全。
+     * 渲染层过滤后只剩可见行，提交前要把隐藏的那些按原相对顺序补回去。
+     */
+    conversationReorder(request) {
+      try {
+        const rows = database
+          .prepare('SELECT id FROM hy_conversation WHERE group_id IS ?')
+          .all(request.groupId) as { id: string }[]
+        const existing = new Set(rows.map((row) => row.id))
+        if (existing.size !== request.ids.length) {
+          return { success: false, error: '会话顺序已变化，请重试' }
+        }
+        if (request.ids.some((id) => !existing.has(id))) {
+          return { success: false, error: '会话顺序已变化，请重试' }
+        }
+
+        // 显示第1的得 n | 与分组重排同一套口径
+        const rewrite = database.transaction((ids: string[]) => {
+          const total = ids.length
+          const statement = database.prepare(
+            'UPDATE hy_conversation SET sort_index = ? WHERE id = ?'
+          )
+          ids.forEach((id, index) => statement.run(total - index, id))
+        })
+        rewrite(request.ids)
+        return { success: true, data: undefined }
+      } catch (err) {
+        return { success: false, error: errorText('会话重排', err) }
       }
     },
     /** 更新会话标题 | 顺手更新 updated_at 侧栏按它排「最近更新」 */

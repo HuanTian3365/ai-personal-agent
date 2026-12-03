@@ -75,8 +75,10 @@ CREATE TABLE IF NOT EXISTS hy_conversation
     group_id       TEXT,                                                            -- 所属分组；NULL=未分组，显示在该工作区的默认分组内
     title          TEXT    NOT NULL,                                                -- 标题；新建时存空串，界面兜底显示「新的对话」
     sort_index     INTEGER NOT NULL,                                                -- 组内手动排序，降序读：数字大的在前；新对话取 MAX+1，恒排最前
+    pinned_flag    INTEGER NOT NULL DEFAULT 0,                                      -- 1=已置顶；展示时置顶段恒在最前，段内仍按 sort_index。取消置顶取组内 MAX+1 落普通段最前
+    archived_flag  INTEGER NOT NULL DEFAULT 0,                                      -- 1=已归档；不删数据，只在列表里隐藏（取数是全量的，过滤在渲染层）
     created_at     BIGINT  NOT NULL,                                                -- 创建时间，Unix 毫秒
-    updated_at     BIGINT  NOT NULL,                                                -- 最后修改时间，Unix 毫秒；「最近更新」视图排序依据
+    updated_at     BIGINT  NOT NULL,                                                -- 最后修改时间，Unix 毫秒；只在改标题这类元数据修改时更新，**不是**最后一条消息的时间
     langgraph_state TEXT   NOT NULL DEFAULT '{}',                                   -- LangGraph 执行账本 JSON：{ checkpoint_id, ts, metadata, channel_versions, versions_seen, 其余 channel }
     expand         TEXT    NOT NULL DEFAULT '{}',                                   -- 会话级业务扩展 JSON：第一层 key 声明职责，如 sendMessage.queue / chatView
     FOREIGN KEY (group_id) REFERENCES hy_group (id) ON DELETE SET NULL

@@ -8,18 +8,20 @@ import {
   DialogTitle
 } from '@renderer/components/ui/dialog'
 import { expandApi } from '@renderer/lib/ipc'
-import { FieldSet, FieldGroup, Field, FieldLabel, FieldError } from '@renderer/components/ui/field'
-import type { GroupCreateOutput, GroupCreateError, GroupCreateReq } from '@shared/types/ipcContract'
+import { FieldSet, FieldGroup, Field, FieldLabel } from '@renderer/components/ui/field'
+import type { GroupCreateFun } from '@shared/types/ipcContract'
+import type { ToAsync } from '@shared/types/ipcContract'
+import { toast } from 'sonner'
 import { useState } from 'react'
 
-/** 新建分组：文件夹可选、名称可选，但两者不能同时为空 */
+/** 新建分组：文件夹可选、名称必填 */
 interface Props {
   open: boolean
   /** 所属工作区名，只用于标题文案 */
   workspaceTitle: string
   onOpenChange: (open: boolean) => void
-  /** 返回 true 表示建成功，弹窗自行关闭 */
-  onSubmit: (request: GroupCreateReq) => Promise<GroupCreateOutput>
+  /** 建成功弹窗自行关闭；失败的原话直接 toast，不再往下拆字段 */
+  onSubmit: ToAsync<GroupCreateFun>
 }
 
 export default function CreateGroupDialog({
@@ -30,7 +32,6 @@ export default function CreateGroupDialog({
 }: Props): React.JSX.Element {
   const [path, setPath] = useState('')
   const [title, setTitle] = useState('')
-  const [error, setError] = useState<GroupCreateError>()
   const [submitting, setSubmitting] = useState(false)
 
   // 能否提交
@@ -62,13 +63,13 @@ export default function CreateGroupDialog({
   const handleSubmit = async (): Promise<void> => {
     if (!canSubmit) return
     setSubmitting(true)
-    const ok = await onSubmit({ path: path.trim() || null, title: title })
+    const res = await onSubmit({ path: path.trim() || null, title: title })
     setSubmitting(false)
-    if (ok.success) {
-      handleOpenChange(false)
+    if (!res.success) {
+      toast.error(res.error)
       return
     }
-    setError(ok.error)
+    handleOpenChange(false)
   }
 
   return (
@@ -85,12 +86,10 @@ export default function CreateGroupDialog({
                 <Input id="path" value={path} onChange={(e) => setPath(e.target.value)} />
                 <Button onClick={handlePick}>选择</Button>
               </div>
-              {error?.path && <FieldError>{error?.path}</FieldError>}
             </Field>
             <Field>
               <FieldLabel htmlFor="title">分组名称</FieldLabel>
               <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
-              {error?.another && <FieldError>{error?.another}</FieldError>}
             </Field>
           </FieldGroup>
         </FieldSet>

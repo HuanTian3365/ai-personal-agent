@@ -126,15 +126,6 @@ export interface GroupCreateReq {
 export type GroupCreateRes = Result
 export type GroupCreateFun = (request: GroupCreateReq) => GroupCreateRes
 
-// ========== 新增分组的失败原因
-/** 每个字段贴到对应输入框下面 只服务弹窗 */
-export interface GroupCreateError {
-  path?: string
-  another?: string
-}
-/** 渲染层 hook 给弹窗的返回 | 只这一处与GroupCreateRes不同 */
-export type GroupCreateOutput = Result<undefined, GroupCreateError>
-
 // ========== 分组展开收起
 export interface GroupExpandReq {
   id: string
@@ -188,9 +179,39 @@ export interface ConversationCreateReq {
 }
 /** 只给调用方真用得上的字段 */
 export type ConversationCreateRes = Result<
-  Omit<HYConversation, 'groupId' | 'title' | 'sortIndex' | 'expand' | 'createdAt' | 'updatedAt'>
+  Omit<
+    HYConversation,
+    | 'groupId'
+    | 'title'
+    | 'sortIndex'
+    | 'pinnedFlag'
+    | 'archivedFlag'
+    | 'lastMessageAt'
+    | 'expand'
+    | 'createdAt'
+    | 'updatedAt'
+  >
 >
 export type ConversationCreateFun = (request: ConversationCreateReq) => ConversationCreateRes
+
+// ========== 置顶 / 取消置顶
+export interface ConversationPinReq {
+  id: string
+  /** true=置顶 false=取消置顶 | 两种都取组内 MAX+1 落到对应段最前 */
+  pinned: boolean
+}
+export type ConversationPinRes = Result
+export type ConversationPinFun = (request: ConversationPinReq) => ConversationPinRes
+
+// ========== 组内重排
+export interface ConversationReorderReq {
+  /** 所属分组 | null = 未分组 */
+  groupId: string | null
+  /** 该分组全部会话的完整显示顺序 | 含已归档的 显示第1的在数组第0个 */
+  ids: string[]
+}
+export type ConversationReorderRes = Result
+export type ConversationReorderFun = (request: ConversationReorderReq) => ConversationReorderRes
 
 // ========== 获取对话信息
 export interface ConversationInfoReq {

@@ -1,4 +1,4 @@
-﻿import type { HYEConversationExpand } from '@shared/types/hyExpand'
+import type { HYEConversationExpand } from '@shared/types/hyExpand'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
 
 /** 数据库行是 unknown 系类型，统一别名后逐字段断言 */
@@ -36,6 +36,10 @@ export function toConversation(row: Row): HYConversation {
     groupId: (row.group_id ?? null) as string | null,
     title: (row.title as string) || '新的对话',
     sortIndex: row.sort_index as number,
+    pinnedFlag: !!row.pinned_flag,
+    archivedFlag: !!row.archived_flag,
+    // 侧栏列表查询用子查询带出来 | 只查单行(conversationInfo)时没有这一列 给 null
+    lastMessageAt: (row.last_message_at ?? null) as number | null,
     expand: JSON.parse((row.expand as string) || '{}') as HYEConversationExpand,
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number

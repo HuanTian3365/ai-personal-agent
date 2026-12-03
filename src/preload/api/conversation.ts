@@ -6,6 +6,10 @@ import type {
   ConversationInfoReq,
   ConversationInfoRes,
   ConversationListRes,
+  ConversationPinReq,
+  ConversationPinRes,
+  ConversationReorderReq,
+  ConversationReorderRes,
   GroupCreateReq,
   GroupCreateRes,
   GroupDeleteReq,
@@ -60,7 +64,11 @@ const conversationApi = {
     create: (request: ConversationCreateReq): Promise<ConversationCreateRes> =>
       ipcRenderer.invoke(IPC.conversation.create, request),
     info: (request: ConversationInfoReq): Promise<ConversationInfoRes> =>
-      ipcRenderer.invoke(IPC.conversation.info, request)
+      ipcRenderer.invoke(IPC.conversation.info, request),
+    pin: (request: ConversationPinReq): Promise<ConversationPinRes> =>
+      ipcRenderer.invoke(IPC.conversation.pin, request),
+    reorder: (request: ConversationReorderReq): Promise<ConversationReorderRes> =>
+      ipcRenderer.invoke(IPC.conversation.reorder, request)
   },
   /** ====================  消息  ==================== */
   message: {

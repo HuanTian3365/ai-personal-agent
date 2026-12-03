@@ -8,7 +8,8 @@ import { DDL_CONVERSATION, DDL_GROUP, DDL_MESSAGE, DDL_META, DDL_WORKSPACE } fro
  *
  * 加表、加列这类兼容变更不要升版本号：
  * - 加表：直接写进 @shared/table.ts 的 DDL，都是 IF NOT EXISTS
- * - 加列：写进那里的 DDL 管新库，老库靠 migrate 的补列逻辑（PRAGMA table_info + ALTER）
+ * - 加列：同样只写进那里的 DDL —— 它只管新建的库。**开发阶段不替老库兜底**：
+ *   自己那份库结构对不上就删库重来，不往代码里放「给老库补列」那种平时用不到的迁移
  *
  * v9 升版本的原因: 放宽 hy_group 的 CHECK | 普通分组的 path 允许为空
  * SQLite 改不了约束 只能重建表 | migrate 的现有重建就是删表重来
@@ -29,6 +30,8 @@ CREATE INDEX IF NOT EXISTS ix_group_workspace ON hy_group (workspace_id, sort_in
 CREATE INDEX IF NOT EXISTS ix_conversation_manual ON hy_conversation (group_id, sort_index); -- 手动排序视图
 CREATE INDEX IF NOT EXISTS ix_conversation_recent ON hy_conversation (group_id, updated_at DESC); -- 最近更新视图
 CREATE INDEX IF NOT EXISTS ix_conversation_workspace ON hy_conversation (workspace_id, updated_at DESC); -- 按工作区取对话
+
+CREATE INDEX IF NOT EXISTS ix_message_recent ON hy_message (conversation_id, created_at DESC); -- 每个对话取最后一条消息的时间（侧栏展示用）
 `
 
 /**

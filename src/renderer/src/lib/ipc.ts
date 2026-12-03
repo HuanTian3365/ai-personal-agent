@@ -19,6 +19,8 @@ import type {
   AgentSnapshotReq,
   ConversationCreateReq,
   ConversationInfoReq,
+  ConversationPinReq,
+  ConversationReorderReq,
   ExpandValidPathReq,
   GroupCreateReq,
   GroupDeleteReq,
@@ -56,6 +58,11 @@ export const conversationApi = {
   conversationCreate: (request: ConversationCreateReq) => window.api.conversation.create(request),
   /** 会话信息 */
   conversationInfo: (request: ConversationInfoReq) => window.api.conversation.info(request),
+  /** 置顶 / 取消置顶 */
+  conversationPin: (request: ConversationPinReq) => window.api.conversation.pin(request),
+  /** 组内重排 | 按显示顺序整段重写 */
+  conversationReorder: (request: ConversationReorderReq) =>
+    window.api.conversation.reorder(request),
   /** ====================  消息  ==================== */
   /** 消息列表 */
   messageList: (request: MessageListReq) => window.api.message.list(request)

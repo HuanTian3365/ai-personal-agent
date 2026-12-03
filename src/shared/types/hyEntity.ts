@@ -50,6 +50,12 @@ export interface HYConversation {
   title: string
   /** 组内顺序 降序 数字大的在前 | 新建取MAX+1 恒排最前 */
   sortIndex: number
+  /** 已置顶 | 展示时置顶段恒在最前 段内仍按 sortIndex */
+  pinnedFlag: boolean
+  /** 已归档 | 取数是全量的(含归档) 过滤在渲染层 归档不删数据 */
+  archivedFlag: boolean
+  /** 该对话最后一条消息的时间 | 一条消息都没有时为 null 展示时回落 createdAt */
+  lastMessageAt: number | null
   /** 库里是json 见hyExpand.ts */
   expand: HYEConversationExpand
   /** Unix毫秒 */

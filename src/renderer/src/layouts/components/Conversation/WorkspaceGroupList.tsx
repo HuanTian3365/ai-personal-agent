@@ -5,7 +5,16 @@ import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-ki
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import Group from './Group'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
-import type { GroupDeleteFun, GroupRenameFun, ToAsync } from '@shared/types/ipcContract'
+import type {
+  ConversationCreateFun,
+  ConversationPinFun,
+  ConversationReorderFun,
+  GroupDeleteFun,
+  GroupExpandFun,
+  GroupRenameFun,
+  GroupReorderFun,
+  ToAsync
+} from '@shared/types/ipcContract'
 
 /**
  * 一个工作区内的分组列表 | 拖动排序只在同一个工作区内部生效
@@ -19,21 +28,27 @@ interface Props {
   workspaceId: string
   /** 该工作区的分组，已按显示顺序排好 */
   groups: GroupNode[]
-  onAddConversation: (groupId: string | null) => Promise<void>
-  onToggleOpen: (id: string, open: boolean) => Promise<void>
+  /** 新建对话 | 失败提示与跳转由最里层的行自己做 */
+  onConversationCreate: ToAsync<ConversationCreateFun>
+  /** 分组展开 | 收起 */
+  onGroupExpand: ToAsync<GroupExpandFun>
   onGroupRename: ToAsync<GroupRenameFun>
   onGroupDelete: ToAsync<GroupDeleteFun>
-  onGroupReorder: (workspaceId: string, ids: string[]) => Promise<void>
+  onGroupReorder: ToAsync<GroupReorderFun>
+  onConversationPin: ToAsync<ConversationPinFun>
+  onConversationReorder: ToAsync<ConversationReorderFun>
 }
 
 export default function WorkspaceGroupList({
   workspaceId,
   groups,
-  onAddConversation,
-  onToggleOpen,
+  onConversationCreate,
+  onGroupExpand,
   onGroupRename,
   onGroupDelete,
-  onGroupReorder
+  onGroupReorder,
+  onConversationPin,
+  onConversationReorder
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -45,14 +60,14 @@ export default function WorkspaceGroupList({
   )
 
   /** 松手 | 算出新顺序整体提交 不做「移动到某处」的增量语义 */
-  function handleDragEnd(event: DragEndEvent): void {
+  function handleGroupDragEnd(event: DragEndEvent): void {
     const { active, over } = event
     // 落在自己身上或落在列表外 都是没动
     if (over === null || active.id === over.id) return
     const from = sortableIds.indexOf(String(active.id))
     const to = sortableIds.indexOf(String(over.id))
     if (from === -1 || to === -1) return
-    void onGroupReorder(workspaceId, arrayMove(sortableIds, from, to))
+    void onGroupReorder({ workspaceId, ids: arrayMove(sortableIds, from, to) })
   }
 
   return (
@@ -64,17 +79,19 @@ export default function WorkspaceGroupList({
       collisionDetection={pointerWithin}
       // 只许上下动 免得分组被拖出工作区块
       modifiers={[restrictToVerticalAxis]}
-      onDragEnd={handleDragEnd}
+      onDragEnd={handleGroupDragEnd}
     >
       <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
         {groups.map((group) => (
           <Group
             key={group.key}
             group={group}
-            onAddConversation={onAddConversation}
-            onToggleOpen={onToggleOpen}
+            onConversationCreate={onConversationCreate}
+            onGroupExpand={onGroupExpand}
             onGroupRename={onGroupRename}
             onGroupDelete={onGroupDelete}
+            onConversationPin={onConversationPin}
+            onConversationReorder={onConversationReorder}
           />
         ))}
       </SortableContext>
