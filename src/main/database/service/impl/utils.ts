@@ -1,4 +1,38 @@
 import type { Database } from '../../types'
+import type { HYEWorkspaceSetting } from '@shared/types/hyExpand'
+
+/** 视图偏好的默认值 | 库里没写、写坏了、值不认识，一律落回这一份 */
+export const DEFAULT_WORKSPACE_SETTING: Required<HYEWorkspaceSetting> = {
+  sortMode: 'manual',
+  archiveFilter: 'hide'
+}
+
+/**
+ * 解析 hy_workspace.setting
+ *
+ * 只认这两个 key 的两个合法值，其余一律走默认：
+ * 这一列是给人手改也不该炸的地方，不抛错、不迁移。
+ */
+export function parseWorkspaceSetting(raw: unknown): Required<HYEWorkspaceSetting> {
+  let parsed: HYEWorkspaceSetting = {}
+  if (typeof raw === 'string' && raw !== '') {
+    try {
+      const value = JSON.parse(raw) as unknown
+      if (value !== null && typeof value === 'object') parsed = value as HYEWorkspaceSetting
+    } catch {
+      // 写坏了就当没写
+    }
+  }
+  const sortMode = parsed.sortMode
+  const archiveFilter = parsed.archiveFilter
+  return {
+    sortMode: sortMode === 'recent' ? 'recent' : DEFAULT_WORKSPACE_SETTING.sortMode,
+    archiveFilter:
+      archiveFilter === 'all' || archiveFilter === 'only'
+        ? archiveFilter
+        : DEFAULT_WORKSPACE_SETTING.archiveFilter
+  }
+}
 
 /**
  * 组内新对话的 sort_index

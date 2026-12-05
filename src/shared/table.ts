@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS hy_workspace
     id         TEXT PRIMARY KEY, -- 工作区标识。内置 'workspace'/'ciallo'，允许自定义；用可读字符串便于代码直接引用
     title      TEXT    NOT NULL, -- 显示名，用户可改名；前端优先按 id 查 i18n 字典，查不到回落此值
     sort_index INTEGER NOT NULL, -- 工作区显示顺序，升序；种子值 1、2
+    setting    TEXT    NOT NULL DEFAULT '{}', -- 视图偏好 JSON：{ sortMode, archiveFilter }；缺失项由读取方按默认补
     created_at BIGINT  NOT NULL, -- 创建时间，Unix 毫秒
     updated_at BIGINT  NOT NULL  -- 最后修改时间，Unix 毫秒
 );`

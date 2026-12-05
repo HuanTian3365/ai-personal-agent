@@ -13,7 +13,8 @@ import type {
   GroupExpandFun,
   GroupRenameFun,
   GroupReorderFun,
-  ToAsync
+  ToAsync,
+  WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
 
 /**
@@ -29,6 +30,8 @@ export interface UseWorkspaceListResult {
   isLoading: boolean
   /** 错误信息 */
   error: string | null
+  /** 改工作区视图偏好（排序方式 / 归档筛选） */
+  workspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
   /** 新建分组 | 名字与签名对齐 ipcContract，本层不另起一套 */
   groupCreate: ToAsync<GroupCreateFun>
   /** 分组展开|收起 */
@@ -138,6 +141,16 @@ export function useConversationList(): UseWorkspaceListResult {
   }, [])
 
   /** ====================  方法  ==================== */
+
+  /** 改工作区视图偏好 | 成功后整棵重拉，排序方式影响的正是这棵树 */
+  const workspaceUpdateView = useCallback<ToAsync<WorkspaceUpdateViewFun>>(
+    async (request) => {
+      const res = await conversationApi.workspaceUpdateView(request)
+      if (res.success) await refresh()
+      return res
+    },
+    [refresh]
+  )
 
   /** 新增分组 */
   const groupCreate = useCallback<ToAsync<GroupCreateFun>>(
@@ -328,6 +341,7 @@ export function useConversationList(): UseWorkspaceListResult {
     sections,
     isLoading,
     error,
+    workspaceUpdateView,
     groupCreate,
     groupExpand,
     groupRename,
@@ -343,14 +357,28 @@ export function useConversationList(): UseWorkspaceListResult {
 }
 
 /**
- * 组内显示顺序
+ * 组内显示顺序 | 手动
  *
  * 排序键是 (pinnedFlag, sortIndex) 都降序：置顶段恒在最前，段内按手动顺序。
- * 时间只做展示，不参与排序。
  * 单独抽出来是因为两个分组取对话的地方都要排，抄两份迟早会漂。
  */
-function compareConversation(a: HYConversation, b: HYConversation): number {
+function compareByManual(a: HYConversation, b: HYConversation): number {
   if (a.pinnedFlag !== b.pinnedFlag) return a.pinnedFlag ? -1 : 1
+  return b.sortIndex - a.sortIndex
+}
+
+/**
+ * 组内显示顺序 | 最近更新
+ *
+ * 置顶段同样恒在最前，段内按最后一条消息时间倒序；
+ * 一条消息都没有的空会话用创建时间参与比较，不掉到最前也不沉到最后。
+ * 时间相同落回 sortIndex，避免刷新时同刻的两条互换位置。
+ */
+function compareByRecent(a: HYConversation, b: HYConversation): number {
+  if (a.pinnedFlag !== b.pinnedFlag) return a.pinnedFlag ? -1 : 1
+  const at = a.lastMessageAt ?? a.createdAt
+  const bt = b.lastMessageAt ?? b.createdAt
+  if (at !== bt) return bt - at
   return b.sortIndex - a.sortIndex
 }
 
@@ -361,6 +389,8 @@ function buildWorkspaceSections(
   conversations: HYConversation[]
 ): WorkspaceSection[] {
   return workspaces.map((workspace) => {
+    // 排序方式按工作区分别记 | 手动按 sortIndex 最近更新按最后一条消息时间
+    const compare = workspace.setting.sortMode === 'recent' ? compareByRecent : compareByManual
     // 普通分组：按 sortIndex 降序 数字大的在前 | 与 groupList 的读序一致
     // 这里显式排一次 重排时只改 sortIndex 字段 界面就能立刻跟着变
     const nodes: GroupNode[] = groups
@@ -373,9 +403,7 @@ function buildWorkspaceSections(
         isDefault: false,
         path: group.path,
         isOpen: group.openStatus,
-        conversations: conversations
-          .filter((c) => !c.archivedFlag && c.groupId === group.id)
-          .sort(compareConversation)
+        conversations: conversations.filter((c) => c.groupId === group.id).sort(compare)
       }))
 
     // 默认分组（未分组）最后 push，所以永远排在同工作区末尾
@@ -389,8 +417,8 @@ function buildWorkspaceSections(
         path: null,
         isOpen: virtual.openStatus,
         conversations: conversations
-          .filter((c) => !c.archivedFlag && c.groupId === null && c.workspaceId === workspace.id)
-          .sort(compareConversation)
+          .filter((c) => c.groupId === null && c.workspaceId === workspace.id)
+          .sort(compare)
       })
     }
     return { workspace, groups: nodes }

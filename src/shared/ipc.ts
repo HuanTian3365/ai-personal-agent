@@ -25,7 +25,9 @@ export const IPC = {
   },
   /** 侧栏第一层 */
   workspace: {
-    list: 'workspace:list'
+    list: 'workspace:list',
+    /** 改视图偏好（排序方式 / 归档筛选） */
+    updateView: 'workspace:updateView'
   },
   /** 侧栏第二层 */
   group: {

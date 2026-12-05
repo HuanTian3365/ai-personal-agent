@@ -16,7 +16,8 @@ import type {
   GroupExpandFun,
   GroupRenameFun,
   GroupReorderFun,
-  ToAsync
+  ToAsync,
+  WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
 
 /**
@@ -46,6 +47,10 @@ interface Props {
   onConversationArchive: ToAsync<ConversationArchiveFun>
   /** 分叉对话 */
   onConversationFork: ToAsync<ConversationForkFun>
+  /** 本工作区的排序方式 | 最近更新下拖动要先切回手动 */
+  sortMode: 'manual' | 'recent'
+  /** 改工作区视图偏好 */
+  onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
 }
 
 export default function WorkspaceGroupList({
@@ -60,7 +65,9 @@ export default function WorkspaceGroupList({
   onConversationReorder,
   onConversationUpdateTitle,
   onConversationArchive,
-  onConversationFork
+  onConversationFork,
+  sortMode,
+  onWorkspaceUpdateView
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -97,6 +104,9 @@ export default function WorkspaceGroupList({
         {groups.map((group) => (
           <Group
             key={group.key}
+            workspaceId={workspaceId}
+            sortMode={sortMode}
+            onWorkspaceUpdateView={onWorkspaceUpdateView}
             group={group}
             onConversationCreate={onConversationCreate}
             onGroupExpand={onGroupExpand}

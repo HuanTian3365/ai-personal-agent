@@ -1,5 +1,6 @@
 import type { HYEConversationExpand } from '@shared/types/hyExpand'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
+import { parseWorkspaceSetting } from './utils'
 
 /** 数据库行是 unknown 系类型，统一别名后逐字段断言 */
 export type Row = Record<string, unknown>
@@ -9,7 +10,9 @@ export function toWorkspace(row: Row): HYWorkspace {
   return {
     id: row.id as HYWorkspace['id'],
     title: row.title as string,
-    sortIndex: row.sort_index as number
+    sortIndex: row.sort_index as number,
+    // 视图偏好在这里补齐默认值 上层直接取 不用每处再兜一次
+    setting: parseWorkspaceSetting(row.setting)
   }
 }
 

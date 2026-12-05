@@ -17,7 +17,8 @@ import type {
   GroupRenameFun,
   GroupReorderFun,
   MessageExistsFun,
-  WorkspaceListFun
+  WorkspaceListFun,
+  WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
 
 /**
@@ -32,6 +33,8 @@ export interface DatabaseRepository {
   /** ====================  工作区  ==================== */
   /** 列出所有工作区 */
   workspaceList: WorkspaceListFun
+  /** 改视图偏好（排序方式 / 归档筛选） */
+  workspaceUpdateView: WorkspaceUpdateViewFun
   /** ====================  分组  ==================== */
   /** 列出所有分组 */
   groupList: GroupListFun

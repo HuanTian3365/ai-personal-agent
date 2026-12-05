@@ -11,6 +11,16 @@ import type { HYMessage } from './hyEntity'
 // type-only的副作用导入 不产生运行时代码
 import type {} from '@langchain/core/messages'
 
+/** ====================  hy_workspace 工作区表  ==================== */
+
+/** hy_workspace 的 setting 列 | 视图偏好 缺 key 或值不认识由读取方按默认补 */
+export interface HYEWorkspaceSetting {
+  /** 会话排序：manual = 按 sort_index 手动 | recent = 按最后一条消息时间倒序 */
+  sortMode?: 'manual' | 'recent'
+  /** 归档筛选：hide = 隐藏已归档 | all = 全部会话 | only = 只显示已归档 */
+  archiveFilter?: 'hide' | 'all' | 'only'
+}
+
 /** ====================  hy_conversation 会话表  ==================== */
 
 /** 一条还没发出去的消息 */

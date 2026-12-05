@@ -6,11 +6,40 @@ import { objectInput } from '@main/utils/input'
 import { emitTitle, abortRun, isRunning } from '@main/runtime/run'
 import { clearQueue } from '@main/runtime/queue'
 import { shell } from 'electron'
+import type { HYEWorkspaceSetting } from '@shared/types/hyExpand'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
   /** ====================  工作区  ==================== */
   // 工作区列表
   ipcMain.handle(IPC.workspace.list, () => getRepository().workspaceList())
+  // 改视图偏好 | 只动 setting 这一列，值不认识就拒，不做静默兜底
+  ipcMain.handle(IPC.workspace.updateView, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { id, patch } = fields
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { success: false, error: '工作区id不合法' }
+    }
+    if (patch === null || typeof patch !== 'object') {
+      return { success: false, error: 'patch必须是对象' }
+    }
+    const raw = patch as { sortMode?: unknown; archiveFilter?: unknown }
+    const next: Partial<Required<HYEWorkspaceSetting>> = {}
+    if (raw.sortMode !== undefined) {
+      if (raw.sortMode !== 'manual' && raw.sortMode !== 'recent') {
+        return { success: false, error: '排序方式必须是 manual 或 recent' }
+      }
+      next.sortMode = raw.sortMode
+    }
+    if (raw.archiveFilter !== undefined) {
+      const value = raw.archiveFilter
+      if (value !== 'hide' && value !== 'all' && value !== 'only') {
+        return { success: false, error: '归档筛选必须是 hide / all / only' }
+      }
+      next.archiveFilter = value
+    }
+    return getRepository().workspaceUpdateView({ id, patch: next })
+  })
 
   /** ====================  分组  ==================== */
   // 分组列表

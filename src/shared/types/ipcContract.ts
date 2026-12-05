@@ -15,7 +15,7 @@
 
 import type { AgentEventEnvelope } from './agentEvent'
 import type { HYConversation, HYGroup, HYWorkspace } from './hyEntity'
-import type { HYEConversationExpand, HYEQueueItem } from './hyExpand'
+import type { HYEConversationExpand, HYEQueueItem, HYEWorkspaceSetting } from './hyExpand'
 import type { MessageEventSend, TurnMessage } from './message'
 import type { Result } from './result'
 
@@ -106,6 +106,15 @@ export interface StreamSnapshot {
 // ========== 工作区列表
 export type WorkspaceListRes = Result<HYWorkspace[]>
 export type WorkspaceListFun = () => WorkspaceListRes
+
+// ========== 改工作区视图偏好
+export interface WorkspaceUpdateViewReq {
+  id: string
+  /** 只传要改的键 | 与库里现有值合并后整体写回 */
+  patch: Partial<Required<HYEWorkspaceSetting>>
+}
+export type WorkspaceUpdateViewRes = Result
+export type WorkspaceUpdateViewFun = (request: WorkspaceUpdateViewReq) => WorkspaceUpdateViewRes
 
 /** ====================  group  ==================== */
 

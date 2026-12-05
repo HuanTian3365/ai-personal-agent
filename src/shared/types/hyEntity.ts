@@ -6,7 +6,7 @@
  *       只在进程内活的运行态
  */
 
-import type { HYEConversationExpand, HYEMessageExpand } from './hyExpand'
+import type { HYEConversationExpand, HYEMessageExpand, HYEWorkspaceSetting } from './hyExpand'
 
 /** ====================  hy_conversation 会话表  ==================== */
 
@@ -17,6 +17,8 @@ export interface HYWorkspace {
   title: string
   /** 升序 数字小的在前 | 种子值从1起 */
   sortIndex: number
+  /** 视图偏好 | 转换层已补齐默认值 读的地方直接取 */
+  setting: Required<HYEWorkspaceSetting>
 }
 
 /** 分组 | 侧栏第二层 两种形态共用一张表: 绑目录的普通分组 和每工作区独一条的默认分组 */

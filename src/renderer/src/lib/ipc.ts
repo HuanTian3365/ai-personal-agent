@@ -31,7 +31,8 @@ import type {
   GroupFolderReq,
   GroupRenameReq,
   GroupReorderReq,
-  MessageListReq
+  MessageListReq,
+  WorkspaceUpdateViewReq
 } from '@shared/types/ipcContract'
 import type { AgentEventEnvelope } from '@shared/types/agentEvent'
 
@@ -39,6 +40,9 @@ export const conversationApi = {
   /** ====================  工作区  ==================== */
   /** 工作区列表 */
   workspaceList: () => window.api.workspace.list(),
+  /** 改工作区视图偏好 */
+  workspaceUpdateView: (request: WorkspaceUpdateViewReq) =>
+    window.api.workspace.updateView(request),
   /** ====================  分组  ==================== */
   /** 分组列表 */
   groupList: () => window.api.group.list(),

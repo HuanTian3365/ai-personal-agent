@@ -9,6 +9,7 @@ import {
 import WorkspaceGroupList from './WorkspaceGroupList'
 import WorkspaceHeader from './WorkspaceHeader'
 import { CircleX, Loader } from 'lucide-react'
+import { toast } from 'sonner'
 import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
 import type {
@@ -22,7 +23,8 @@ import type {
   GroupExpandFun,
   GroupRenameFun,
   GroupReorderFun,
-  ToAsync
+  ToAsync,
+  WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
 
 /**
@@ -52,6 +54,8 @@ interface Props {
   onConversationArchive: ToAsync<ConversationArchiveFun>
   /** 分叉对话 */
   onConversationFork: ToAsync<ConversationForkFun>
+  /** 改工作区视图偏好 */
+  onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
 }
 
 export default function Workspace({
@@ -68,7 +72,8 @@ export default function Workspace({
   onConversationReorder,
   onConversationUpdateTitle,
   onConversationArchive,
-  onConversationFork
+  onConversationFork,
+  onWorkspaceUpdateView
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -97,7 +102,14 @@ export default function Workspace({
         <SidebarGroup className="py-0" key={section.workspace.id}>
           <WorkspaceHeader
             title={section.workspace.title}
+            setting={section.workspace.setting}
             onAddGroup={() => onGroupCreateRequest(section.workspace)}
+            onUpdateView={(patch) => {
+              // 设置写失败不能静默：菜单会立刻回弹 用户只会以为「没生效」
+              void onWorkspaceUpdateView({ id: section.workspace.id, patch }).then((res) => {
+                if (!res.success) toast.error(res.error)
+              })
+            }}
           />
           <SidebarGroupContent>
             <SidebarMenu>
@@ -109,6 +121,8 @@ export default function Workspace({
               <WorkspaceGroupList
                 workspaceId={section.workspace.id}
                 groups={section.groups}
+                sortMode={section.workspace.setting.sortMode}
+                onWorkspaceUpdateView={onWorkspaceUpdateView}
                 onConversationCreate={onConversationCreate}
                 onGroupExpand={onGroupExpand}
                 onGroupRename={onGroupRename}

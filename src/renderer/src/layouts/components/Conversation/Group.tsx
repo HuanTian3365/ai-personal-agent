@@ -52,11 +52,18 @@ import type {
   GroupDeleteFun,
   GroupExpandFun,
   GroupRenameFun,
-  ToAsync
+  ToAsync,
+  WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
 
 /** 第二层分组的行: 可折叠 展开后列出该分组下的对话(第三层) */
 interface Props {
+  /** 所属工作区 | 拖动切排序方式时要带上 */
+  workspaceId: string
+  /** 本工作区的排序方式 | 最近更新下拖动要先切回手动 */
+  sortMode: 'manual' | 'recent'
+  /** 改工作区视图偏好 */
+  onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
   /** 分组节点 */
   group: GroupNode
   /** 新建对话 | 返回新建出来的 id，提示与跳转这里自己做 */
@@ -76,6 +83,9 @@ interface Props {
 }
 
 export default function Group({
+  workspaceId,
+  sortMode,
+  onWorkspaceUpdateView,
   group,
   onConversationCreate,
   onGroupExpand,
@@ -105,10 +115,20 @@ export default function Group({
   const conversationSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   )
-  /** 组内对话的界面顺序 | SortableContext 与松手换算共用这一份，不各算一次 */
+  /** 组内全部对话的界面顺序 | 重排提交这一份：数据层按集合比对，少一个就整段拒绝 */
   const conversationIds = useMemo(
     () => group.conversations.map((conversation) => conversation.id),
     [group.conversations]
+  )
+  /** 真正画出来的行 | 本期仍是「隐藏已归档」，段⑦ 换成按工作区设置三档 */
+  const visibleConversations = useMemo(
+    () => group.conversations.filter((conversation) => !conversation.archivedFlag),
+    [group.conversations]
+  )
+  /** 只有看得见的行参与拖动排序 隐藏的不该占落点 */
+  const visibleIds = useMemo(
+    () => visibleConversations.map((conversation) => conversation.id),
+    [visibleConversations]
   )
   /**
    * 拖动源所在段 | null = 没在拖
@@ -134,8 +154,12 @@ export default function Group({
    *
    * 提交的是整段顺序(含已归档的)，数据层按集合比对，缺一个会整段拒绝。
    * 同段判断在拖动开始就该生效(见 conversationDragPinned)，这里只留一道兜底。
+   *
+   * 「最近更新」下拖了就先切回手动，再落顺序：
+   * 反过来的话第二步失败会留下「顺序是新的、模式还是最近更新」，
+   * 一刷新顺序又按时间排回去，比不切更莫名其妙。
    */
-  function handleConversationDragEnd(event: DragEndEvent): void {
+  async function handleConversationDragEnd(event: DragEndEvent): Promise<void> {
     setConversationDragPinned(null)
     const { active, over } = event
     if (over === null || active.id === over.id) return
@@ -143,10 +167,18 @@ export default function Group({
     const to = conversationIds.indexOf(String(over.id))
     if (from === -1 || to === -1) return
     if (group.conversations[from].pinnedFlag !== group.conversations[to].pinnedFlag) return
-    void onConversationReorder({
-      groupId: group.groupId,
-      ids: arrayMove(conversationIds, from, to)
-    })
+    const ids = arrayMove(conversationIds, from, to)
+    if (sortMode === 'recent') {
+      const switched = await onWorkspaceUpdateView({
+        id: workspaceId,
+        patch: { sortMode: 'manual' }
+      })
+      if (!switched.success) {
+        toast.error(switched.error)
+        return
+      }
+    }
+    void onConversationReorder({ groupId: group.groupId, ids })
   }
 
   /** 置顶 / 取消置顶 | 行组件只给 id 和下一个状态 这里包成契约入参 */
@@ -238,19 +270,19 @@ export default function Group({
         </CollapsibleTrigger>
         {/* 对话列表 */}
         <CollapsibleContent>
-          {group.conversations.length > 0 && (
+          {visibleConversations.length > 0 && (
             <DndContext
               sensors={conversationSensors}
               // 指针必须落在某一行内才算命中 落在外面松手就什么都不改
               collisionDetection={pointerWithin}
               modifiers={[restrictToVerticalAxis]}
               onDragStart={handleConversationDragStart}
-              onDragEnd={handleConversationDragEnd}
+              onDragEnd={(event) => void handleConversationDragEnd(event)}
               onDragCancel={() => setConversationDragPinned(null)}
             >
-              <SortableContext items={conversationIds} strategy={verticalListSortingStrategy}>
+              <SortableContext items={visibleIds} strategy={verticalListSortingStrategy}>
                 <SidebarMenuSub className="mr-0 pr-0">
-                  {group.conversations.map((conversation) => (
+                  {visibleConversations.map((conversation) => (
                     <Item
                       key={conversation.id}
                       conversation={conversation}

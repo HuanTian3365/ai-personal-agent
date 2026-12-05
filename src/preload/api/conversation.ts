@@ -31,7 +31,9 @@ import type {
   GroupReorderRes,
   MessageListReq,
   MessageListRes,
-  WorkspaceListRes
+  WorkspaceListRes,
+  WorkspaceUpdateViewReq,
+  WorkspaceUpdateViewRes
 } from '@shared/types/ipcContract'
 
 /**
@@ -46,7 +48,9 @@ import type {
 const conversationApi = {
   /** ====================  工作区  ==================== */
   workspace: {
-    list: (): Promise<WorkspaceListRes> => ipcRenderer.invoke(IPC.workspace.list)
+    list: (): Promise<WorkspaceListRes> => ipcRenderer.invoke(IPC.workspace.list),
+    updateView: (request: WorkspaceUpdateViewReq): Promise<WorkspaceUpdateViewRes> =>
+      ipcRenderer.invoke(IPC.workspace.updateView, request)
   },
   /** ====================  分组  ==================== */
   group: {
