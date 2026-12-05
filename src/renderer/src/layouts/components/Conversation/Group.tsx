@@ -15,7 +15,9 @@ import {
 } from '@renderer/components/ui/collapsible'
 import { SidebarMenuButton, SidebarMenuItem, SidebarMenuSub } from '@renderer/components/ui/sidebar'
 import Item from './Item'
+import ConversationRename from './ConversationRename'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
+import type { HYConversation } from '@shared/types/hyEntity'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -44,6 +46,7 @@ import type {
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
+  ConversationUpdateTitleFun,
   GroupDeleteFun,
   GroupExpandFun,
   GroupRenameFun,
@@ -62,6 +65,8 @@ interface Props {
   onGroupDelete: ToAsync<GroupDeleteFun>
   onConversationPin: ToAsync<ConversationPinFun>
   onConversationReorder: ToAsync<ConversationReorderFun>
+  /** 改对话标题 */
+  onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
 }
 
 export default function Group({
@@ -71,13 +76,16 @@ export default function Group({
   onGroupRename,
   onGroupDelete,
   onConversationPin,
-  onConversationReorder
+  onConversationReorder,
+  onConversationUpdateTitle
 }: Props): React.JSX.Element {
   const navigate = useNavigate()
   /** 重命名弹窗 */
   const [renameFlag, setRenameFlag] = useState(false)
   /** 删除弹窗 */
   const [deleteFlag, setDeleteFlag] = useState(false)
+  /** 正在改名的那条对话 | null = 弹窗没开 */
+  const [renameTarget, setRenameTarget] = useState<HYConversation | null>(null)
 
   /** 拖动排序 | 整块(标题行 + 展开的子对话)一起动 默认分组恒末尾不注册 */
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -135,6 +143,12 @@ export default function Group({
   /** 置顶 / 取消置顶 | 行组件只给 id 和下一个状态 这里包成契约入参 */
   function handleConversationPin(id: string, next: boolean): void {
     void onConversationPin({ id, pinned: next })
+  }
+
+  /** 打开改名弹窗 | 行组件只给 id，标题从当前列表里取 */
+  function handleConversationRename(id: string): void {
+    const target = group.conversations.find((conversation) => conversation.id === id)
+    if (target !== undefined) setRenameTarget(target)
   }
 
   /** 在本组新建一条对话 | 建失败给提示，建成功就跳过去 */
@@ -212,6 +226,7 @@ export default function Group({
                       key={conversation.id}
                       conversation={conversation}
                       onPin={handleConversationPin}
+                      onRename={handleConversationRename}
                       reorderDisabled={
                         conversationDragPinned !== null &&
                         conversation.pinnedFlag !== conversationDragPinned
@@ -269,6 +284,15 @@ export default function Group({
         groupName={group.title}
         onOpenChange={setDeleteFlag}
         onSubmit={onGroupDelete}
+      />
+      <ConversationRename
+        open={renameTarget !== null}
+        conversationId={renameTarget?.id ?? ''}
+        title={renameTarget?.title ?? ''}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null)
+        }}
+        onSubmit={onConversationUpdateTitle}
       />
     </SidebarMenuItem>
   )

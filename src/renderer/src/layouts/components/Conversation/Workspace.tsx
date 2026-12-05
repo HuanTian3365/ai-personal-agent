@@ -15,6 +15,7 @@ import type {
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
+  ConversationUpdateTitleFun,
   GroupDeleteFun,
   GroupExpandFun,
   GroupRenameFun,
@@ -43,6 +44,8 @@ interface Props {
   onGroupReorder: ToAsync<GroupReorderFun>
   onConversationPin: ToAsync<ConversationPinFun>
   onConversationReorder: ToAsync<ConversationReorderFun>
+  /** 改对话标题 */
+  onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
 }
 
 export default function Workspace({
@@ -56,7 +59,8 @@ export default function Workspace({
   onGroupDelete,
   onGroupReorder,
   onConversationPin,
-  onConversationReorder
+  onConversationReorder,
+  onConversationUpdateTitle
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -104,6 +108,7 @@ export default function Workspace({
                 onGroupReorder={onGroupReorder}
                 onConversationPin={onConversationPin}
                 onConversationReorder={onConversationReorder}
+                onConversationUpdateTitle={onConversationUpdateTitle}
               />
             </SidebarMenu>
           </SidebarGroupContent>

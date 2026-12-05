@@ -43,6 +43,8 @@ export const IPC = {
     list: 'conversation:list',
     create: 'conversation:create',
     info: 'conversation:info',
+    /** 改标题 | 成功后推 title 事件，侧栏与对话页同一处更新 */
+    updateTitle: 'conversation:updateTitle',
     /** 置顶 / 取消置顶 */
     pin: 'conversation:pin',
     /** 按给定顺序整段重写该分组内对话的顺序 */

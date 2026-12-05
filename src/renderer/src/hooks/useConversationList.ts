@@ -5,6 +5,7 @@ import type {
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
+  ConversationUpdateTitleFun,
   GroupCreateFun,
   GroupDeleteFun,
   GroupExpandFun,
@@ -32,6 +33,8 @@ export interface UseWorkspaceListResult {
   groupExpand: ToAsync<GroupExpandFun>
   /** 新建对话 | 返回新建出来的 id，跳转由调用方决定 */
   conversationCreate: ToAsync<ConversationCreateFun>
+  /** 改标题 | 成功后靠 title 事件回填，本层不改本地状态 */
+  conversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
   /** 重命名分组 */
   groupRename: ToAsync<GroupRenameFun>
   /** 删除分组 */
@@ -249,6 +252,12 @@ export function useConversationList(): UseWorkspaceListResult {
     [groups]
   )
 
+  /** 改标题 | 成功后 main 会推 title 事件，本地那份由那边的监听更新 */
+  const conversationUpdateTitle = useCallback<ToAsync<ConversationUpdateTitleFun>>(
+    async (request) => conversationApi.conversationUpdateTitle(request),
+    []
+  )
+
   /** 置顶 / 取消置顶 */
   const conversationPin = useCallback<ToAsync<ConversationPinFun>>(
     async (request) => {
@@ -295,10 +304,11 @@ export function useConversationList(): UseWorkspaceListResult {
     error,
     groupCreate,
     groupExpand,
-    conversationCreate,
     groupRename,
     groupDelete,
     groupReorder,
+    conversationCreate,
+    conversationUpdateTitle,
     conversationPin,
     conversationReorder
   }

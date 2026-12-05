@@ -21,6 +21,7 @@ import type {
   ConversationInfoReq,
   ConversationPinReq,
   ConversationReorderReq,
+  ConversationUpdateTitleReq,
   ExpandValidPathReq,
   GroupCreateReq,
   GroupDeleteReq,
@@ -58,6 +59,9 @@ export const conversationApi = {
   conversationCreate: (request: ConversationCreateReq) => window.api.conversation.create(request),
   /** 会话信息 */
   conversationInfo: (request: ConversationInfoReq) => window.api.conversation.info(request),
+  /** 改标题 */
+  conversationUpdateTitle: (request: ConversationUpdateTitleReq) =>
+    window.api.conversation.updateTitle(request),
   /** 置顶 / 取消置顶 */
   conversationPin: (request: ConversationPinReq) => window.api.conversation.pin(request),
   /** 组内重排 | 按显示顺序整段重写 */

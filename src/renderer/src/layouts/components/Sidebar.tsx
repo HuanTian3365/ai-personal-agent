@@ -15,10 +15,11 @@ export default function Sidebar(): React.JSX.Element {
     error,
     groupCreate,
     groupExpand,
-    conversationCreate,
     groupRename,
     groupDelete,
     groupReorder,
+    conversationCreate,
+    conversationUpdateTitle,
     conversationPin,
     conversationReorder
   } = useConversationList()
@@ -38,6 +39,7 @@ export default function Sidebar(): React.JSX.Element {
         onGroupReorder={groupReorder}
         onConversationPin={conversationPin}
         onConversationReorder={conversationReorder}
+        onConversationUpdateTitle={conversationUpdateTitle}
       />
       <CreateGroupDialog
         open={createTarget !== null}

@@ -9,6 +9,7 @@ import type {
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
+  ConversationUpdateTitleFun,
   GroupDeleteFun,
   GroupExpandFun,
   GroupRenameFun,
@@ -37,6 +38,8 @@ interface Props {
   onGroupReorder: ToAsync<GroupReorderFun>
   onConversationPin: ToAsync<ConversationPinFun>
   onConversationReorder: ToAsync<ConversationReorderFun>
+  /** 改对话标题 */
+  onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
 }
 
 export default function WorkspaceGroupList({
@@ -48,7 +51,8 @@ export default function WorkspaceGroupList({
   onGroupDelete,
   onGroupReorder,
   onConversationPin,
-  onConversationReorder
+  onConversationReorder,
+  onConversationUpdateTitle
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -92,6 +96,7 @@ export default function WorkspaceGroupList({
             onGroupDelete={onGroupDelete}
             onConversationPin={onConversationPin}
             onConversationReorder={onConversationReorder}
+            onConversationUpdateTitle={onConversationUpdateTitle}
           />
         ))}
       </SortableContext>

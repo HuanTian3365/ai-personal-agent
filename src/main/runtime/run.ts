@@ -112,6 +112,16 @@ export function emitInsertBlock(conversationId: string, item: { id: string; text
 }
 
 /**
+ * 把改过的标题推出去
+ *
+ * 与 emitQueue 同一类：不属于某一轮，所以不进本轮事件缓冲。
+ * 侧栏和对话页都在监听 title 事件，重命名后走这一条，两边同时更新，不各写一份。
+ */
+export function emitTitle(conversationId: string, title: string): void {
+  broadcast({ seq: ++nextSeq, event: { type: 'title', conversationId, title } })
+}
+
+/**
  * 把界面上那条提前画出来,但最终没发出去的消息块删掉(撤掉乐观显示的插队块,本轮没领走时用)
  */
 export function revokeInsertBlock(conversationId: string, blockId: string): void {

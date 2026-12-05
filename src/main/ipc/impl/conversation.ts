@@ -3,6 +3,7 @@ import { getHistoryMessage } from '../../../core/export'
 import { getRepository } from '../../database'
 import { errorText } from '@main/utils/error'
 import { objectInput } from '@main/utils/input'
+import { emitTitle } from '@main/runtime/run'
 import { shell } from 'electron'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
@@ -128,6 +129,22 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
       return { success: false, error: '对话id不合法' }
     }
     return getRepository().conversationInfo({ id })
+  })
+  // 改标题 | 落库成功后推 title 事件，侧栏与对话页都靠它更新
+  ipcMain.handle(IPC.conversation.updateTitle, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { id, title } = fields
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { success: false, error: '对话id不合法' }
+    }
+    if (typeof title !== 'string' || title.trim() === '') {
+      return { success: false, error: '对话名称不能为空' }
+    }
+    const trimmed = title.trim()
+    const res = getRepository().conversationUpdateTitle({ id, title: trimmed })
+    if (res.success) emitTitle(id, trimmed)
+    return res
   })
   // 置顶 / 取消置顶
   ipcMain.handle(IPC.conversation.pin, (_event, request: unknown) => {
