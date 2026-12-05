@@ -225,6 +225,8 @@ export type ConversationReorderFun = (request: ConversationReorderReq) => Conver
 // ========== 归档
 export interface ConversationArchiveReq {
   id: string
+  /** true = 归档（顺带清置顶）| false = 取消归档（sort_index 原样，回原位） */
+  archived: boolean
 }
 export type ConversationArchiveRes = Result
 export type ConversationArchiveFun = (request: ConversationArchiveReq) => ConversationArchiveRes

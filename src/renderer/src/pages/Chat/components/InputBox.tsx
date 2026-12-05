@@ -20,6 +20,8 @@ import { useState } from 'react'
 interface Props {
   /** 生成状态 true:她正在回复 false:等待输入 */
   isSending: boolean
+  /** 禁用输入 | 已归档的会话用，不能发也不能排 */
+  disabled?: boolean
   onSend: (message: MessageEventSend) => Promise<boolean>
   /** 生成中且有内容时交给排队 */
   onQueue: (text: string) => void
@@ -28,6 +30,7 @@ interface Props {
 
 export default function InputBox({
   isSending,
+  disabled = false,
   onSend,
   onQueue,
   onAbort
@@ -43,6 +46,8 @@ export default function InputBox({
    * 生成状态: 无内容中断 | 有内容排队
    */
   async function handleAction(): Promise<void> {
+    // 已归档的会话一条都不许发：界面上按钮和输入框已经禁了 这里兜一道
+    if (disabled) return
     // 生成中 -> 有内容排队 | 无内容中断
     if (isSending) {
       if (!hasInput) {
@@ -72,19 +77,21 @@ export default function InputBox({
         {/* 输入框 */}
         <InputGroupTextarea
           value={text}
+          disabled={disabled}
           onChange={(e) => {
             setText(e.target.value)
           }}
           onKeyDown={(e) => {
             // 回车发送 | Shift+Enter 换行 | isComposing 是输入法组字中的回车(选词) 不能当发送
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (disabled) return
               // 生成中空输入不接回车: 那时回车等于中断 太容易误触 | 有内容才放行去排队
               if (isSending && !hasInput) return
               e.preventDefault()
               void handleAction()
             }
           }}
-          placeholder="请输入你的内容......"
+          placeholder={disabled ? '该会话已归档，恢复后才能继续对话' : '请输入你的内容......'}
         />
         {/* 底部扩展 */}
         <InputGroupAddon align="block-end">
@@ -133,7 +140,7 @@ export default function InputBox({
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
-            disabled={!hasInput && !isSending}
+            disabled={disabled || (!hasInput && !isSending)}
             onClick={() => void handleAction()}
             type="submit"
             size="icon"

@@ -122,6 +122,7 @@ export default function Workspace({
                 workspaceId={section.workspace.id}
                 groups={section.groups}
                 sortMode={section.workspace.setting.sortMode}
+                archiveFilter={section.workspace.setting.archiveFilter}
                 onWorkspaceUpdateView={onWorkspaceUpdateView}
                 onConversationCreate={onConversationCreate}
                 onGroupExpand={onGroupExpand}

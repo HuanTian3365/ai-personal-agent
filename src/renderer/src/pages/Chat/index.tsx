@@ -12,15 +12,14 @@ import InputQueue from './components/InputQueue'
  */
 export default function ChatIndex(): React.JSX.Element {
   const { conversationId } = useParams<{ conversationId: string }>()
-  const { turns, title, send, abort, isReplying, queue, insert, editQueue, removeQueue } = useTurns(
-    conversationId ?? null
-  )
+  const { turns, conversation, send, abort, isReplying, queue, insert, editQueue, removeQueue } =
+    useTurns(conversationId ?? null)
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">
       {/* 聊天头部 */}
       <div className="border-b border-border px-5 pt-5">
-        <ChatHeader title={title} />
+        <ChatHeader title={conversation?.title ?? conversationId ?? ''} />
       </div>
       {/* 消息列表 */}
       <div className="flex-1 h-full overflow-hidden">
@@ -33,9 +32,10 @@ export default function ChatIndex(): React.JSX.Element {
               onEdit={(itemId, text) => void editQueue(itemId, text)}
               onRemove={(itemId) => void removeQueue(itemId)}
             />
-            {/* 输入框 | 生成中再发一条默认进排队 */}
+            {/* 输入框 | 生成中再发一条默认进排队 | 已归档的会话不给发 */}
             <InputBox
               isSending={isReplying}
+              disabled={conversation?.archivedFlag === true}
               onSend={send}
               onQueue={(text) => void send({ content: text }, 'queue')}
               onAbort={abort}

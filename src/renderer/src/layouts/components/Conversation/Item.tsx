@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { NavLink } from 'react-router'
-import { Archive, Copy, GitFork, MoreHorizontal, Pencil, Pin } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, GitFork, MoreHorizontal, Pencil, Pin } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from 'cn'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { SidebarMenuSubButton, SidebarMenuSubItem } from '@renderer/components/ui/sidebar'
@@ -31,7 +32,8 @@ interface Props {
   /** 会话行数据 */
   conversation: HYConversation
   onPin?: (id: string, next: boolean) => void
-  onArchive?: (id: string) => void
+  /** 归档 / 取消归档 | next=true 是归档 */
+  onArchive?: (id: string, next: boolean) => void
   onRename?: (id: string) => void
   onFork?: (id: string) => void
   /** 拖动时另一段的行直接退出排序 | 不让位也不当落点 */
@@ -109,7 +111,15 @@ export default function Item({
         onPointerEnter={refreshNow}
         render={<NavLink to={'/chat/' + conversation.id} end />}
       >
-        <span className="min-w-0 flex-1 truncate">{conversation.title}</span>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate',
+            // 归档行标题置灰 一眼能看出这条已经收起来了
+            conversation.archivedFlag && 'text-muted-foreground/60'
+          )}
+        >
+          {conversation.title}
+        </span>
       </SidebarMenuSubButton>
 
       {/* 静息态: 时间 + 置顶标记 | 与三个按钮同一套定位 悬浮时整组让出来
@@ -167,31 +177,36 @@ export default function Item({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* 归档行这一个位置换成「取消归档」：筛到归档时总得有回头路 */}
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="归档"
+          aria-label={conversation.archivedFlag ? '取消归档' : '归档'}
           onClick={(event) => {
             holdClick(event)
-            if (onArchive === undefined) notReady('归档')
-            else onArchive(conversation.id)
+            const next = !conversation.archivedFlag
+            if (onArchive === undefined) notReady(next ? '归档' : '取消归档')
+            else onArchive(conversation.id, next)
           }}
         >
-          <Archive />
+          {conversation.archivedFlag ? <ArchiveRestore /> : <Archive />}
         </Button>
 
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={isPinned ? '取消置顶' : '置顶'}
-          onClick={(event) => {
-            holdClick(event)
-            if (onPin === undefined) notReady(isPinned ? '取消置顶' : '置顶')
-            else onPin(conversation.id, !isPinned)
-          }}
-        >
-          <Pin className={isPinned ? 'fill-current' : undefined} />
-        </Button>
+        {/* 归档行不给置顶：归档就是收起来，置顶在归档时已经清掉了 */}
+        {!conversation.archivedFlag && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={isPinned ? '取消置顶' : '置顶'}
+            onClick={(event) => {
+              holdClick(event)
+              if (onPin === undefined) notReady(isPinned ? '取消置顶' : '置顶')
+              else onPin(conversation.id, !isPinned)
+            }}
+          >
+            <Pin className={isPinned ? 'fill-current' : undefined} />
+          </Button>
+        )}
       </div>
     </SidebarMenuSubItem>
   )

@@ -62,6 +62,8 @@ interface Props {
   workspaceId: string
   /** 本工作区的排序方式 | 最近更新下拖动要先切回手动 */
   sortMode: 'manual' | 'recent'
+  /** 本工作区的归档筛选 | hide 隐藏 all 全部 only 只看归档 */
+  archiveFilter: 'hide' | 'all' | 'only'
   /** 改工作区视图偏好 */
   onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
   /** 分组节点 */
@@ -85,6 +87,7 @@ interface Props {
 export default function Group({
   workspaceId,
   sortMode,
+  archiveFilter,
   onWorkspaceUpdateView,
   group,
   onConversationCreate,
@@ -120,11 +123,19 @@ export default function Group({
     () => group.conversations.map((conversation) => conversation.id),
     [group.conversations]
   )
-  /** 真正画出来的行 | 本期仍是「隐藏已归档」，段⑦ 换成按工作区设置三档 */
-  const visibleConversations = useMemo(
-    () => group.conversations.filter((conversation) => !conversation.archivedFlag),
-    [group.conversations]
-  )
+  /**
+   * 真正画出来的行 | 按工作区的归档筛选三档
+   *
+   * 过滤只在这里做，树构建那边给的是全量：
+   * 重排要提交该组全部 id，少一个数据层就整段拒绝（段⑥ 踩过）。
+   */
+  const visibleConversations = useMemo(() => {
+    if (archiveFilter === 'all') return group.conversations
+    if (archiveFilter === 'only') {
+      return group.conversations.filter((conversation) => conversation.archivedFlag)
+    }
+    return group.conversations.filter((conversation) => !conversation.archivedFlag)
+  }, [group.conversations, archiveFilter])
   /** 只有看得见的行参与拖动排序 隐藏的不该占落点 */
   const visibleIds = useMemo(
     () => visibleConversations.map((conversation) => conversation.id),
@@ -192,14 +203,19 @@ export default function Group({
     if (target !== undefined) setRenameTarget(target)
   }
 
-  /** 归档 | 失败给提示；归档的正好是当前打开的那条就退回默认页 */
-  async function handleConversationArchive(id: string): Promise<void> {
-    const res = await onConversationArchive({ id })
+  /**
+   * 归档 / 取消归档
+   *
+   * 归档成功且这条正开着 → 退回默认页（行已经从侧栏收起来了，停在这没意义）。
+   * 取消归档不动当前路由：它变回普通行，页面照看。
+   */
+  async function handleConversationArchive(id: string, next: boolean): Promise<void> {
+    const res = await onConversationArchive({ id, archived: next })
     if (!res.success) {
       toast.error(res.error)
       return
     }
-    if (location.pathname === `/chat/${id}`) navigate('/')
+    if (next && location.pathname === `/chat/${id}`) navigate('/')
   }
 
   /** 分叉 | 建好直接跳到副本，它是空的就停在欢迎页 */
@@ -241,6 +257,8 @@ export default function Group({
       return group.isOpen ? <FolderOpen /> : <Folder />
     }
   }
+
+  // 「只显示已归档」下整组是否渲染由 WorkspaceGroupList 决定（它要同步 sortableIds），这里不再判
 
   return (
     <SidebarMenuItem
@@ -288,7 +306,7 @@ export default function Group({
                       conversation={conversation}
                       onPin={handleConversationPin}
                       onRename={handleConversationRename}
-                      onArchive={(id) => void handleConversationArchive(id)}
+                      onArchive={(id, next) => void handleConversationArchive(id, next)}
                       onFork={(id) => void handleConversationFork(id)}
                       reorderDisabled={
                         conversationDragPinned !== null &&

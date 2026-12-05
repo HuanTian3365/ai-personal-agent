@@ -49,6 +49,8 @@ interface Props {
   onConversationFork: ToAsync<ConversationForkFun>
   /** 本工作区的排序方式 | 最近更新下拖动要先切回手动 */
   sortMode: 'manual' | 'recent'
+  /** 本工作区的归档筛选 | hide 隐藏 all 全部 only 只看归档 */
+  archiveFilter: 'hide' | 'all' | 'only'
   /** 改工作区视图偏好 */
   onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
 }
@@ -67,15 +69,28 @@ export default function WorkspaceGroupList({
   onConversationArchive,
   onConversationFork,
   sortMode,
+  archiveFilter,
   onWorkspaceUpdateView
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
+  /**
+   * 真正渲染的分组
+   *
+   * 「只显示已归档」下，组里一条归档都没有就整组不渲染——
+   * 连分组标题也不留，否则侧栏全是空壳。
+   * 这个判断必须在这里做：它同时决定 sortableIds，不然列表里会有注册了却没 DOM 的项。
+   */
+  const visibleGroups = React.useMemo(() => {
+    if (archiveFilter !== 'only') return groups
+    return groups.filter((group) => group.conversations.some((c) => c.archivedFlag))
+  }, [groups, archiveFilter])
+
   /** 可拖的分组 | 顺序即界面顺序 | 默认分组不参与 */
   const sortableIds = React.useMemo(
-    () => groups.filter((group) => !group.isDefault).map((group) => group.key),
-    [groups]
+    () => visibleGroups.filter((group) => !group.isDefault).map((group) => group.key),
+    [visibleGroups]
   )
 
   /** 松手 | 算出新顺序整体提交 不做「移动到某处」的增量语义 */
@@ -101,11 +116,12 @@ export default function WorkspaceGroupList({
       onDragEnd={handleGroupDragEnd}
     >
       <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-        {groups.map((group) => (
+        {visibleGroups.map((group) => (
           <Group
             key={group.key}
             workspaceId={workspaceId}
             sortMode={sortMode}
+            archiveFilter={archiveFilter}
             onWorkspaceUpdateView={onWorkspaceUpdateView}
             group={group}
             onConversationCreate={onConversationCreate}

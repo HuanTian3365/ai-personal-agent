@@ -207,21 +207,27 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
     }
     return getRepository().conversationReorder({ groupId, ids: ids as string[] })
   })
-  // 归档 | 顺序要紧：先写归档列，再掐断，最后清排队
+  // 归档 / 取消归档 | 归档的顺序要紧：先写归档列，再掐断，最后清排队
   // 反过来的话，掐断之后 core 的收尾事件会让这一行在界面上闪一下又回来
   ipcMain.handle(IPC.conversation.archive, (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
-    const { id } = fields
+    const { id, archived } = fields
     if (typeof id !== 'string' || id.trim() === '') {
       return { success: false, error: '对话id不合法' }
     }
-    const res = getRepository().conversationArchive({ id })
+    if (typeof archived !== 'boolean') {
+      return { success: false, error: '归档状态必须是布尔值' }
+    }
+    const res = getRepository().conversationArchive({ id, archived })
     if (!res.success) return res
-    // 正在跑就掐断：归档的会话不该继续消耗
-    if (isRunning(id)) abortRun(id)
-    // 排队里没发出去的直接丢掉，否则以后取消归档它们会冒出来
-    clearQueue(id)
+    // 只有归档要收尾：取消归档不动运行态
+    if (archived) {
+      // 正在跑就掐断：归档的会话不该继续消耗
+      if (isRunning(id)) abortRun(id)
+      // 排队里没发出去的直接丢掉，否则以后取消归档它们会冒出来
+      clearQueue(id)
+    }
     return res
   })
   // 分叉 | 生成中不给分：账本得是完成态，不能把半截执行状态搬走

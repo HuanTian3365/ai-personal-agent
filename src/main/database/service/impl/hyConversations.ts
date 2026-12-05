@@ -145,16 +145,23 @@ export function createConversationMethods(database: Database): ConversationMetho
       }
     },
     /**
-     * 归档一条对话
+     * 归档 / 取消归档
      *
-     * 只写列，不动 sort_index 也不动 updated_at：
-     * 以后取消归档要回原位，槽位留着就好。
+     * 只动这两列，不动 sort_index 也不动 updated_at：
+     * 取消归档要回原位，槽位一直留着。
+     *
+     * 归档时 pinned_flag 一起清 0：归档行按规则不给置顶按钮，
+     * 不清的话它会卡在置顶段且取消不掉。取消归档不恢复置顶，让用户自己再置。
      */
     conversationArchive(request) {
       try {
-        const info = database
-          .prepare('UPDATE hy_conversation SET archived_flag = 1 WHERE id = ?')
-          .run(request.id)
+        const info = request.archived
+          ? database
+              .prepare('UPDATE hy_conversation SET archived_flag = 1, pinned_flag = 0 WHERE id = ?')
+              .run(request.id)
+          : database
+              .prepare('UPDATE hy_conversation SET archived_flag = 0 WHERE id = ?')
+              .run(request.id)
         if (info.changes === 0) return { success: false, error: '会话不存在' }
         return { success: true, data: undefined }
       } catch (err) {

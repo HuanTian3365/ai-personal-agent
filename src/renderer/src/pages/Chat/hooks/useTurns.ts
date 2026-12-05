@@ -5,12 +5,13 @@ import type { MessageEventSend } from '@shared/types/message'
 import type { SendMode } from '@shared/types/ipcContract'
 import type { AgentEvent, AgentEventEnvelope } from '@shared/types/agentEvent'
 import type { HYEQueueItem } from '@shared/types/hyExpand'
+import type { HYConversation } from '@shared/types/hyEntity'
 
 export interface UseTurnsResult {
   /** 当前对话的历史轮 */
   turns: TurnMessage[]
-  /** 对话标题 */
-  title: string
+  /** 会话信息 | 标题、是否归档等都从这里取；没加载出来时为 null */
+  conversation: HYConversation | null
   /** 第一次加载,或刚切换对话时为 true */
   isLoading: boolean
   /** 发送状态 true:发送中 false:等待输入 */
@@ -41,8 +42,8 @@ export interface UseTurnsResult {
 export function useTurns(conversationId: string | null): UseTurnsResult {
   /** 当前对话的历史轮 */
   const [turns, setTurns] = useState<TurnMessage[]>([])
-  /** 对话标题 */
-  const [title, setTitle] = useState('')
+  /** 会话信息 | 标题、是否归档都在这份里 不再单独存一个 title */
+  const [conversation, setConversation] = useState<HYConversation | null>(null)
   /** 加载状态 */
   const [isLoading, setIsLoading] = useState(true)
   /** 发送状态 */
@@ -92,7 +93,7 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
     async function load(): Promise<void> {
       // 初始化
       setTurns([])
-      setTitle('')
+      setConversation(null)
       setError(null)
       setIsReplying(false)
       applyQueue([])
@@ -168,7 +169,7 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
         readyRef.current = true
         // 设置消息列表和会话信息
         setTurns(next)
-        setTitle(info?.title ?? conversationId)
+        setConversation(info ?? null)
         applyQueue(queued)
         // 最后一轮还在跑 按钮才是「停止」
         setIsReplying(next.at(-1)?.status === 'running')
@@ -205,7 +206,10 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
       setTurns((prev) => turnEventHandler(prev, event, undefined, pendingInserts()))
       if (event.type === 'turn-start') setIsReplying(true)
       if (event.type === 'turn-end') setIsReplying(false)
-      if (event.type === 'title') setTitle(event.title)
+      // 只换标题：归档状态等其它字段还得留在原来那份里
+      if (event.type === 'title') {
+        setConversation((prev) => (prev === null ? prev : { ...prev, title: event.title }))
+      }
       // 队列不属于任何一轮,单独一份 state
       if (event.type === 'queue') applyQueue(event.queue)
     })
@@ -253,7 +257,7 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
 
   return {
     turns,
-    title,
+    conversation,
     isLoading,
     isSending,
     isReplying,
