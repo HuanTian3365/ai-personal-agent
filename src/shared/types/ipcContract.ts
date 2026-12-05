@@ -220,6 +220,18 @@ export interface ConversationArchiveReq {
 export type ConversationArchiveRes = Result
 export type ConversationArchiveFun = (request: ConversationArchiveReq) => ConversationArchiveRes
 
+// ========== 分叉
+export interface ConversationForkReq {
+  /** 源会话 */
+  id: string
+}
+export interface ConversationForkData {
+  /** 复制出来的新会话 */
+  id: string
+}
+export type ConversationForkRes = Result<ConversationForkData>
+export type ConversationForkFun = (request: ConversationForkReq) => ConversationForkRes
+
 // ========== 获取对话信息
 export interface ConversationInfoReq {
   id: string

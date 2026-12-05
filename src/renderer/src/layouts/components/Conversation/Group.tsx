@@ -45,6 +45,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import type {
   ConversationArchiveFun,
   ConversationCreateFun,
+  ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
   ConversationUpdateTitleFun,
@@ -70,6 +71,8 @@ interface Props {
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
   /** 归档对话 */
   onConversationArchive: ToAsync<ConversationArchiveFun>
+  /** 分叉对话 */
+  onConversationFork: ToAsync<ConversationForkFun>
 }
 
 export default function Group({
@@ -81,7 +84,8 @@ export default function Group({
   onConversationPin,
   onConversationReorder,
   onConversationUpdateTitle,
-  onConversationArchive
+  onConversationArchive,
+  onConversationFork
 }: Props): React.JSX.Element {
   const navigate = useNavigate()
   const location = useLocation()
@@ -166,6 +170,16 @@ export default function Group({
     if (location.pathname === `/chat/${id}`) navigate('/')
   }
 
+  /** 分叉 | 建好直接跳到副本，它是空的就停在欢迎页 */
+  async function handleConversationFork(id: string): Promise<void> {
+    const res = await onConversationFork({ id })
+    if (!res.success) {
+      toast.error(res.error)
+      return
+    }
+    navigate(`/chat/${res.data.id}`)
+  }
+
   /** 在本组新建一条对话 | 建失败给提示，建成功就跳过去 */
   async function handleCreateConversation(): Promise<void> {
     const res = await onConversationCreate({ groupId: group.groupId })
@@ -243,6 +257,7 @@ export default function Group({
                       onPin={handleConversationPin}
                       onRename={handleConversationRename}
                       onArchive={(id) => void handleConversationArchive(id)}
+                      onFork={(id) => void handleConversationFork(id)}
                       reorderDisabled={
                         conversationDragPinned !== null &&
                         conversation.pinnedFlag !== conversationDragPinned

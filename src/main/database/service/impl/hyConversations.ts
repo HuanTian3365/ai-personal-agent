@@ -16,6 +16,7 @@ type ConversationMethods = Pick<
   | 'conversationPin'
   | 'conversationReorder'
   | 'conversationArchive'
+  | 'conversationFork'
   | 'conversationUpdateTitle'
   | 'conversationInfo'
   | 'conversationReadTitle'
@@ -158,6 +159,100 @@ export function createConversationMethods(database: Database): ConversationMetho
         return { success: true, data: undefined }
       } catch (err) {
         return { success: false, error: errorText('归档会话', err) }
+      }
+    },
+    /**
+     * 分叉：把整条会话复制成一条新会话
+     *
+     * 复制什么：
+     * - langgraph_state 原样搬 —— 这套 checkpointer 的历史是「账本 + 消息表」拼出来的
+     *   (core/graph/checkpoint.ts 的 getTuple)，账本为空时它直接返回 undefined，
+     *   光有消息行也读不出来，新会话就是个白板
+     * - hy_message 全部行 —— 主键必须换新(它是全局主键 照搬会撞)，seq 原样保留，
+     *   顺序和轮次就跟着过来了
+     *
+     * 不复制什么：
+     * - expand(排队、视图状态) —— 排队属于原来那条会话的运行态
+     *
+     * 调用方要保证源会话没在生成中：账本得是完成态，不能把半截执行状态搬走。
+     */
+    conversationFork(request) {
+      try {
+        const source = database
+          .prepare(
+            'SELECT workspace_id, group_id, title, langgraph_state FROM hy_conversation WHERE id = ?'
+          )
+          .get(request.id) as
+          | {
+              workspace_id: string
+              group_id: string | null
+              title: string
+              langgraph_state: string
+            }
+          | undefined
+        if (source === undefined) return { success: false, error: '会话不存在' }
+
+        const id = randomUUID()
+        const now = Date.now()
+        // 源标题为空(界面上叫「新的对话」)就不加后缀 留给 AI 下次自己起
+        const title = source.title === '' ? '' : `${source.title} (分叉)`
+        const sortIndex = nextConversationSortIndex(database, source.group_id)
+
+        const copy = database.transaction(() => {
+          database
+            .prepare(
+              `INSERT INTO hy_conversation
+                 (id, workspace_id, group_id, title, sort_index, pinned_flag, archived_flag,
+                  created_at, updated_at, langgraph_state, expand)
+               VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, ?, '{}')`
+            )
+            .run(
+              id,
+              source.workspace_id,
+              source.group_id,
+              title,
+              sortIndex,
+              now,
+              now,
+              source.langgraph_state
+            )
+
+          const messages = database
+            .prepare(
+              `SELECT seq, source_data, message, metadata, expand, created_at
+                 FROM hy_message WHERE conversation_id = ? ORDER BY seq`
+            )
+            .all(request.id) as {
+            seq: number
+            source_data: string
+            message: string
+            metadata: string
+            expand: string
+            created_at: number
+          }[]
+
+          const insert = database.prepare(
+            `INSERT INTO hy_message(id, conversation_id, seq, source_data, message, metadata, expand, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          for (const row of messages) {
+            insert.run(
+              randomUUID(),
+              id,
+              row.seq,
+              row.source_data,
+              row.message,
+              row.metadata,
+              row.expand,
+              row.created_at
+            )
+          }
+        })
+        copy()
+
+        return { success: true, data: { id } }
+      } catch (err) {
+        return { success: false, error: errorText('分叉会话', err) }
       }
     },
     /** 更新会话标题 | 顺手更新 updated_at 侧栏按它排「最近更新」 */

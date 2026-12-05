@@ -50,7 +50,9 @@ export const IPC = {
     /** 按给定顺序整段重写该分组内对话的顺序 */
     reorder: 'conversation:reorder',
     /** 归档 | 先写列再掐断，见 handler 里的顺序说明 */
-    archive: 'conversation:archive'
+    archive: 'conversation:archive',
+    /** 分叉 | 整条会话复制成一条新会话 */
+    fork: 'conversation:fork'
   },
   /** 对话正文 */
   message: {

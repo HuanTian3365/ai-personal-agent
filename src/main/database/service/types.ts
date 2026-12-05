@@ -1,6 +1,7 @@
 import type {
   ConversationArchiveFun,
   ConversationCreateFun,
+  ConversationForkFun,
   ConversationInfoFun,
   ConversationListFun,
   ConversationPinFun,
@@ -55,6 +56,8 @@ export interface DatabaseRepository {
   conversationReorder: ConversationReorderFun
   /** 归档一条对话 | 只写 archived_flag，不动 sort_index */
   conversationArchive: ConversationArchiveFun
+  /** 分叉：整条会话复制成一条新会话 */
+  conversationFork: ConversationForkFun
   /** 更新对话标题 | 标题生成后由core回写 */
   conversationUpdateTitle: ConversationUpdateTitleFun
   /** 获取对话信息 */

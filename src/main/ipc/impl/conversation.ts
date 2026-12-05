@@ -195,6 +195,17 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
     clearQueue(id)
     return res
   })
+  // 分叉 | 生成中不给分：账本得是完成态，不能把半截执行状态搬走
+  ipcMain.handle(IPC.conversation.fork, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { id } = fields
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { success: false, error: '对话id不合法' }
+    }
+    if (isRunning(id)) return { success: false, error: '正在生成，稍后再分叉' }
+    return getRepository().conversationFork({ id })
+  })
   /** ====================  消息  ==================== */
   // 消息列表
   // getHistoryMessage读的是checkpoint快照 天生异步 | 必须await再装进data

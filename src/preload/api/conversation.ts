@@ -5,6 +5,8 @@ import type {
   ConversationArchiveRes,
   ConversationCreateReq,
   ConversationCreateRes,
+  ConversationForkReq,
+  ConversationForkRes,
   ConversationInfoReq,
   ConversationInfoRes,
   ConversationListRes,
@@ -76,7 +78,9 @@ const conversationApi = {
     reorder: (request: ConversationReorderReq): Promise<ConversationReorderRes> =>
       ipcRenderer.invoke(IPC.conversation.reorder, request),
     archive: (request: ConversationArchiveReq): Promise<ConversationArchiveRes> =>
-      ipcRenderer.invoke(IPC.conversation.archive, request)
+      ipcRenderer.invoke(IPC.conversation.archive, request),
+    fork: (request: ConversationForkReq): Promise<ConversationForkRes> =>
+      ipcRenderer.invoke(IPC.conversation.fork, request)
   },
   /** ====================  消息  ==================== */
   message: {

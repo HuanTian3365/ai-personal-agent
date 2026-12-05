@@ -8,6 +8,7 @@ import type { GroupNode } from '@renderer/hooks/useConversationList'
 import type {
   ConversationArchiveFun,
   ConversationCreateFun,
+  ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
   ConversationUpdateTitleFun,
@@ -43,6 +44,8 @@ interface Props {
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
   /** 归档对话 */
   onConversationArchive: ToAsync<ConversationArchiveFun>
+  /** 分叉对话 */
+  onConversationFork: ToAsync<ConversationForkFun>
 }
 
 export default function WorkspaceGroupList({
@@ -56,7 +59,8 @@ export default function WorkspaceGroupList({
   onConversationPin,
   onConversationReorder,
   onConversationUpdateTitle,
-  onConversationArchive
+  onConversationArchive,
+  onConversationFork
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -102,6 +106,7 @@ export default function WorkspaceGroupList({
             onConversationReorder={onConversationReorder}
             onConversationUpdateTitle={onConversationUpdateTitle}
             onConversationArchive={onConversationArchive}
+            onConversationFork={onConversationFork}
           />
         ))}
       </SortableContext>

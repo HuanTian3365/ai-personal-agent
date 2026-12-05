@@ -4,6 +4,7 @@ import { agentApi, conversationApi, expandApi } from '@renderer/lib/ipc'
 import type {
   ConversationArchiveFun,
   ConversationCreateFun,
+  ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
   ConversationUpdateTitleFun,
@@ -48,6 +49,8 @@ export interface UseWorkspaceListResult {
   conversationReorder: ToAsync<ConversationReorderFun>
   /** 归档 | 成功后整棵重拉，被归档的行由树构建那边滤掉 */
   conversationArchive: ToAsync<ConversationArchiveFun>
+  /** 分叉 | 成功后整棵重拉，新会话会出现在源会话所在分组的最前 */
+  conversationFork: ToAsync<ConversationForkFun>
 }
 
 /** 一个工作区下的分组节点；默认分组（未分组）也占一个位置 */
@@ -311,6 +314,16 @@ export function useConversationList(): UseWorkspaceListResult {
     [refresh]
   )
 
+  /** 分叉 | 成功就整棵重拉，新会话排到源会话所在分组最前 */
+  const conversationFork = useCallback<ToAsync<ConversationForkFun>>(
+    async (request) => {
+      const res = await conversationApi.conversationFork(request)
+      if (res.success) await refresh()
+      return res
+    },
+    [refresh]
+  )
+
   return {
     sections,
     isLoading,
@@ -324,7 +337,8 @@ export function useConversationList(): UseWorkspaceListResult {
     conversationUpdateTitle,
     conversationPin,
     conversationReorder,
-    conversationArchive
+    conversationArchive,
+    conversationFork
   }
 }
 

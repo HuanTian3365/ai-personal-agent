@@ -14,6 +14,7 @@ import type { HYWorkspace } from '@shared/types/hyEntity'
 import type {
   ConversationArchiveFun,
   ConversationCreateFun,
+  ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
   ConversationUpdateTitleFun,
@@ -49,6 +50,8 @@ interface Props {
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
   /** 归档对话 */
   onConversationArchive: ToAsync<ConversationArchiveFun>
+  /** 分叉对话 */
+  onConversationFork: ToAsync<ConversationForkFun>
 }
 
 export default function Workspace({
@@ -64,7 +67,8 @@ export default function Workspace({
   onConversationPin,
   onConversationReorder,
   onConversationUpdateTitle,
-  onConversationArchive
+  onConversationArchive,
+  onConversationFork
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -114,6 +118,7 @@ export default function Workspace({
                 onConversationReorder={onConversationReorder}
                 onConversationUpdateTitle={onConversationUpdateTitle}
                 onConversationArchive={onConversationArchive}
+                onConversationFork={onConversationFork}
               />
             </SidebarMenu>
           </SidebarGroupContent>

@@ -22,7 +22,8 @@ export default function Sidebar(): React.JSX.Element {
     conversationUpdateTitle,
     conversationPin,
     conversationReorder,
-    conversationArchive
+    conversationArchive,
+    conversationFork
   } = useConversationList()
   const [createTarget, setCreateTarget] = React.useState<HYWorkspace | null>(null)
   return (
@@ -42,6 +43,7 @@ export default function Sidebar(): React.JSX.Element {
         onConversationReorder={conversationReorder}
         onConversationUpdateTitle={conversationUpdateTitle}
         onConversationArchive={conversationArchive}
+        onConversationFork={conversationFork}
       />
       <CreateGroupDialog
         open={createTarget !== null}
