@@ -1,6 +1,7 @@
 import { IPC } from '@shared/ipc'
 import type { MessageEventSend } from '@shared/types/message'
 import { objectInput } from '@main/utils/input'
+import { getRepository } from '../../database'
 import { submitMessage } from '../../runtime/drive'
 import { editQueueItem, listQueue, markInsert, removeQueueItem } from '../../runtime/queue'
 import { abortRun, emitInsertBlock, emitQueue, getSnapshot } from '../../runtime/run'
@@ -19,7 +20,7 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.agent.send, (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
-    const { conversationId, message, mode } = fields
+    const { conversationId, message, mode, draft } = fields
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       return { success: false, error: '对话id不合法' }
     }
@@ -33,6 +34,17 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     }
     if (mode !== 'queue' && mode !== 'insert') {
       return { success: false, error: '投递方式只能是queue或insert' }
+    }
+    // 草稿态：库里还没有这条会话，先按分组把它建出来再发
+    // 校验顺序在提交之前：ensure 失败就整条不发，不留下「行建了、消息没发」的中间态
+    if (draft !== undefined && draft !== null) {
+      if (typeof draft !== 'object') return { success: false, error: 'draft必须是对象' }
+      const groupKey = (draft as { groupKey?: unknown }).groupKey
+      if (groupKey !== null && (typeof groupKey !== 'string' || groupKey.trim() === '')) {
+        return { success: false, error: 'draft.groupKey 必须是非空字符串或null' }
+      }
+      const ensured = getRepository().conversationEnsure({ id: conversationId, groupKey })
+      if (!ensured.success) return ensured
     }
     return {
       success: true,

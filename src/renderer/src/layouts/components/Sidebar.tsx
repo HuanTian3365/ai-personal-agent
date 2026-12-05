@@ -18,7 +18,6 @@ export default function Sidebar(): React.JSX.Element {
     groupRename,
     groupDelete,
     groupReorder,
-    conversationCreate,
     conversationUpdateTitle,
     conversationPin,
     conversationReorder,
@@ -27,14 +26,20 @@ export default function Sidebar(): React.JSX.Element {
     workspaceUpdateView
   } = useConversationList()
   const [createTarget, setCreateTarget] = React.useState<HYWorkspace | null>(null)
+  /**
+   * 未分组草稿落在哪个默认分组
+   *
+   * sections[0] 是缺省工作区：workspaceList 按 sort_index 升序读，
+   * 而 DEFAULT_WORKSPACE 第一条就是缺省工作区 —— 两处任一变都要同步。
+   */
+  const defaultGroupKey = sections[0]?.groups.find((group) => group.isDefault)?.key ?? null
   return (
     <SidebarShell>
-      <SidebarHeader onConversationCreate={conversationCreate} isLoading={isLoading} />
+      <SidebarHeader defaultGroupKey={defaultGroupKey} isLoading={isLoading} />
       <Workspace
         sections={sections}
         isLoading={isLoading}
         error={error}
-        onConversationCreate={conversationCreate}
         onGroupCreateRequest={setCreateTarget}
         onGroupExpand={groupExpand}
         onGroupRename={groupRename}

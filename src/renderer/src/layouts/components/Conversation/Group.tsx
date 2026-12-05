@@ -15,6 +15,7 @@ import {
 } from '@renderer/components/ui/collapsible'
 import { SidebarMenuButton, SidebarMenuItem, SidebarMenuSub } from '@renderer/components/ui/sidebar'
 import Item from './Item'
+import DraftItem from './DraftItem'
 import ConversationRename from './ConversationRename'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
 import type { HYConversation } from '@shared/types/hyEntity'
@@ -27,10 +28,11 @@ import {
 } from '@renderer/components/ui/dropdown-menu'
 import { Button } from '@renderer/components/ui/button'
 import { conversationApi } from '@renderer/lib/ipc'
+import { draftPath } from '@renderer/lib/draft'
 import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
   useSortable,
@@ -44,7 +46,6 @@ import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import type {
   ConversationArchiveFun,
-  ConversationCreateFun,
   ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -68,8 +69,6 @@ interface Props {
   onWorkspaceUpdateView: ToAsync<WorkspaceUpdateViewFun>
   /** 分组节点 */
   group: GroupNode
-  /** 新建对话 | 返回新建出来的 id，提示与跳转这里自己做 */
-  onConversationCreate: ToAsync<ConversationCreateFun>
   /** 分组展开 | 收起 */
   onGroupExpand: ToAsync<GroupExpandFun>
   onGroupRename: ToAsync<GroupRenameFun>
@@ -90,7 +89,6 @@ export default function Group({
   archiveFilter,
   onWorkspaceUpdateView,
   group,
-  onConversationCreate,
   onGroupExpand,
   onGroupRename,
   onGroupDelete,
@@ -141,6 +139,17 @@ export default function Group({
     () => visibleConversations.map((conversation) => conversation.id),
     [visibleConversations]
   )
+  /**
+   * 草稿占位行要不要画 | 「只显示已归档」档位下不画
+   *
+   * 草稿不是归档行，跟「只看归档」的语义冲突；那一档下没有归档的组还会整组隐藏，
+   * 硬塞一行草稿就得给整组隐藏的判断开口子。
+   */
+  const draftId = archiveFilter === 'only' ? null : group.draftId
+  /** 草稿插在哪 | 第一个非置顶行之前，全置顶排末尾。它不参与排序，位置单独算 */
+  const firstUnpinned = visibleConversations.findIndex((conversation) => !conversation.pinnedFlag)
+  const draftIndex =
+    draftId === null ? -1 : firstUnpinned === -1 ? visibleConversations.length : firstUnpinned
   /**
    * 拖动源所在段 | null = 没在拖
    *
@@ -228,14 +237,15 @@ export default function Group({
     navigate(`/chat/${res.data.id}`)
   }
 
-  /** 在本组新建一条对话 | 建失败给提示，建成功就跳过去 */
-  async function handleCreateConversation(): Promise<void> {
-    const res = await onConversationCreate({ groupId: group.groupId })
-    if (!res.success) {
-      toast.error(res.error)
-      return
-    }
-    navigate(`/chat/${res.data.id}`)
+  /**
+   * 在本组新建一条对话 | 只开草稿页，不写库
+   *
+   * 分组收起就先展开：否则草稿行建好了侧栏看不见。
+   * group.key 是分组记录真实 id，默认分组也指得到。
+   */
+  function handleCreateConversation(): void {
+    if (!group.isOpen) void onGroupExpand({ id: group.key, open: true })
+    navigate(draftPath(group.key))
   }
 
   /** 显示分组目录 */
@@ -288,7 +298,7 @@ export default function Group({
         </CollapsibleTrigger>
         {/* 对话列表 */}
         <CollapsibleContent>
-          {visibleConversations.length > 0 && (
+          {(visibleConversations.length > 0 || draftId !== null) && (
             <DndContext
               sensors={conversationSensors}
               // 指针必须落在某一行内才算命中 落在外面松手就什么都不改
@@ -300,20 +310,29 @@ export default function Group({
             >
               <SortableContext items={visibleIds} strategy={verticalListSortingStrategy}>
                 <SidebarMenuSub className="mr-0 pr-0">
-                  {visibleConversations.map((conversation) => (
-                    <Item
-                      key={conversation.id}
-                      conversation={conversation}
-                      onPin={handleConversationPin}
-                      onRename={handleConversationRename}
-                      onArchive={(id, next) => void handleConversationArchive(id, next)}
-                      onFork={(id) => void handleConversationFork(id)}
-                      reorderDisabled={
-                        conversationDragPinned !== null &&
-                        conversation.pinnedFlag !== conversationDragPinned
-                      }
-                    />
+                  {visibleConversations.map((conversation, index) => (
+                    <Fragment key={conversation.id}>
+                      {/* 草稿占位：插在第一个非置顶行之前，不参与排序 */}
+                      {index === draftIndex && draftId !== null && (
+                        <DraftItem id={draftId} groupKey={group.key} />
+                      )}
+                      <Item
+                        conversation={conversation}
+                        onPin={handleConversationPin}
+                        onRename={handleConversationRename}
+                        onArchive={(id, next) => void handleConversationArchive(id, next)}
+                        onFork={(id) => void handleConversationFork(id)}
+                        reorderDisabled={
+                          conversationDragPinned !== null &&
+                          conversation.pinnedFlag !== conversationDragPinned
+                        }
+                      />
+                    </Fragment>
                   ))}
+                  {/* 全组都置顶 / 没有可见行时草稿排在末尾 */}
+                  {draftIndex === visibleConversations.length && draftId !== null && (
+                    <DraftItem id={draftId} groupKey={group.key} />
+                  )}
                 </SidebarMenuSub>
               </SortableContext>
             </DndContext>
@@ -344,7 +363,7 @@ export default function Group({
             variant="ghost"
             size="icon-xs"
             aria-label="新建对话"
-            onClick={() => void handleCreateConversation()}
+            onClick={handleCreateConversation}
           >
             <Plus />
           </Button>

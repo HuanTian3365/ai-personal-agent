@@ -6,30 +6,21 @@ import {
 } from '@renderer/components/ui/sidebar'
 import { Plus } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router'
-import { toast } from 'sonner'
 import iconUrl from '@renderer/assets/icon.png'
-import type { ConversationCreateFun, ToAsync } from '@shared/types/ipcContract'
+import { draftPath } from '@renderer/lib/draft'
 
 interface Props {
   isLoading: boolean
-  /** 新建对话 | 未分组传 groupId: null | 失败提示、成功跳转都由这里决定 */
-  onConversationCreate: ToAsync<ConversationCreateFun>
+  /** 未分组草稿落在哪个默认分组 | 取 sections[0] 的默认分组 key */
+  defaultGroupKey: string | null
 }
 
-export default function SidebarHeader({
-  isLoading,
-  onConversationCreate
-}: Props): React.JSX.Element {
+export default function SidebarHeader({ isLoading, defaultGroupKey }: Props): React.JSX.Element {
   const navigate = useNavigate()
 
-  /** 新建一条未分组对话并跳过去 */
-  async function handleCreate(): Promise<void> {
-    const res = await onConversationCreate({ groupId: null })
-    if (!res.success) {
-      toast.error(res.error)
-      return
-    }
-    navigate(`/chat/${res.data.id}`)
+  /** 新建一条未分组对话 | 只开草稿页，不写库，发送时才落库 */
+  function handleCreate(): void {
+    navigate(draftPath(defaultGroupKey))
   }
 
   return (
@@ -52,7 +43,7 @@ export default function SidebarHeader({
           <SidebarMenuButton
             disabled={isLoading}
             className="bg-[#aaaaaa33] mt-4"
-            onClick={() => void handleCreate()}
+            onClick={handleCreate}
           >
             <div className="w-full flex justify-center items-center gap-2">
               <Plus />

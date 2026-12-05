@@ -1,4 +1,4 @@
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import ChatHeader from './components/ChatHeader'
 import TurnList from './components/TurnList'
 import { useTurns } from './hooks/useTurns'
@@ -12,14 +12,21 @@ import InputQueue from './components/InputQueue'
  */
 export default function ChatIndex(): React.JSX.Element {
   const { conversationId } = useParams<{ conversationId: string }>()
+  /**
+   * 草稿的归属分组 | 真会话没有这个 query 所以是 null
+   *
+   * 放 query 而不是路由 state：刷新后草稿页还在时，归属分组也还能恢复。
+   */
+  const [searchParams] = useSearchParams()
+  const draftGroupKey = searchParams.get('groupKey')
   const { turns, conversation, send, abort, isReplying, queue, insert, editQueue, removeQueue } =
-    useTurns(conversationId ?? null)
+    useTurns(conversationId ?? null, draftGroupKey)
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">
       {/* 聊天头部 */}
       <div className="border-b border-border px-5 pt-5">
-        <ChatHeader title={conversation?.title ?? conversationId ?? ''} />
+        <ChatHeader title={conversation?.title ?? '新的对话'} />
       </div>
       {/* 消息列表 */}
       <div className="flex-1 h-full overflow-hidden">

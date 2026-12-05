@@ -39,7 +39,16 @@ export interface UseTurnsResult {
  *
  * 发送与流式那套还没接到轮结构上，这里不做——等发送链路改造时再补。
  */
-export function useTurns(conversationId: string | null): UseTurnsResult {
+export function useTurns(
+  conversationId: string | null,
+  /**
+   * 草稿的归属分组 | 来自路由 query，真会话为 null
+   *
+   * 发送时随 `draft` 交给 main：库里还没有这条会话就先按它建出来。
+   * 不是草稿时（conversation 已加载出来）不带这个字段。
+   */
+  draftGroupKey: string | null = null
+): UseTurnsResult {
   /** 当前对话的历史轮 */
   const [turns, setTurns] = useState<TurnMessage[]>([])
   /** 会话信息 | 标题、是否归档都在这份里 不再单独存一个 title */
@@ -226,7 +235,29 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
     const targetId = conversationId
 
     try {
-      const res = await agentApi.send({ conversationId: targetId, message, mode })
+      /**
+       * 会话信息还没加载出来（草稿，或正在加载）→ 带上 draft，让 main 必要时补建这一行
+       *
+       * conversation 非 null 说明会话已经在库里，不需要 draft：
+       * 这样「路由指向一条已经不存在的会话」时不会把它静默建回来。
+       */
+      const wasDraft = conversation === null
+      const res = await agentApi.send({
+        conversationId: targetId,
+        message,
+        mode,
+        ...(wasDraft ? { draft: { groupKey: draftGroupKey } } : {})
+      })
+      /**
+       * 草稿首次发送：main 在受理前就把会话建出来了，这里把会话信息补上
+       *
+       * 不补的话 conversation 一直是 null —— 顶栏标题、归档禁发这些都要靠它，
+       * 而 title 事件在 conversation 为 null 时是直接跳过的，标题永远不会更新。
+       */
+      if (res.success && wasDraft) {
+        const info = await conversationApi.conversationInfo({ id: targetId })
+        if (info.success && info.data !== null) setConversation(info.data)
+      }
       // 发送失败时模型会自动落一条错误消息 这里只管受没受理
       return res.success
     } finally {

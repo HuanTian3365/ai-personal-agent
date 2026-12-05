@@ -7,7 +7,6 @@ import Group from './Group'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
 import type {
   ConversationArchiveFun,
-  ConversationCreateFun,
   ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -32,8 +31,6 @@ interface Props {
   workspaceId: string
   /** 该工作区的分组，已按显示顺序排好 */
   groups: GroupNode[]
-  /** 新建对话 | 失败提示与跳转由最里层的行自己做 */
-  onConversationCreate: ToAsync<ConversationCreateFun>
   /** 分组展开 | 收起 */
   onGroupExpand: ToAsync<GroupExpandFun>
   onGroupRename: ToAsync<GroupRenameFun>
@@ -58,7 +55,6 @@ interface Props {
 export default function WorkspaceGroupList({
   workspaceId,
   groups,
-  onConversationCreate,
   onGroupExpand,
   onGroupRename,
   onGroupDelete,
@@ -124,7 +120,6 @@ export default function WorkspaceGroupList({
             archiveFilter={archiveFilter}
             onWorkspaceUpdateView={onWorkspaceUpdateView}
             group={group}
-            onConversationCreate={onConversationCreate}
             onGroupExpand={onGroupExpand}
             onGroupRename={onGroupRename}
             onGroupDelete={onGroupDelete}

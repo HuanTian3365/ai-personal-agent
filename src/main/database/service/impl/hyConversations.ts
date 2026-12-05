@@ -12,7 +12,7 @@ import { errorText } from '@main/utils/error'
 type ConversationMethods = Pick<
   DatabaseRepository,
   | 'conversationList'
-  | 'conversationCreate'
+  | 'conversationEnsure'
   | 'conversationPin'
   | 'conversationReorder'
   | 'conversationArchive'
@@ -53,23 +53,43 @@ export function createConversationMethods(database: Database): ConversationMetho
         return { success: false, error: errorText('读取会话', err) }
       }
     },
-    /** 新建会话 */
-    conversationCreate(request) {
+    /**
+     * 确保会话存在 | 草稿态发送前由 main 调用
+     *
+     * id 由渲染层生成，库里没有就按 groupKey 建一行；已经有了就什么都不做。
+     * 把「建不建」的判断收在这里，渲染层不用自己维护「这条落库了没有」。
+     *
+     * groupKey 指的是分组记录 id（GroupNode.key）。默认分组的 groupId 是 null，
+     * 只有 key 指得到「哪个工作区的默认分组」；而 group_id 为 NULL 才是「未分组」，
+     * 所以这里要把「默认分组」归一成 NULL，否则会话会被挂成属于那个分组。
+     */
+    conversationEnsure(request) {
       try {
-        const groupId = request.groupId
-        // workspaceId 从所属分组继承；未分组对话落到缺省工作区
+        const { id, groupKey } = request
+        if (typeof id !== 'string' || id.trim() === '') {
+          return { success: false, error: '会话id不合法' }
+        }
+
+        // 已经存在就什么都不做 | 幂等，发送失败重试也不会建出第二条
+        const exists = database
+          .prepare('SELECT 1 AS n FROM hy_conversation WHERE id = ?')
+          .get(id) as { n: number } | undefined
+        if (exists !== undefined) return { success: true, data: { id, created: false } }
+
+        // 未分组对话落到缺省工作区
         let workspaceId: string = DEFAULT_WORKSPACE_ID
-        if (groupId !== null) {
+        let groupId: string | null = null
+        if (groupKey !== null) {
           const group = database
-            .prepare('SELECT workspace_id FROM hy_group WHERE id = ?')
-            .get(groupId) as { workspace_id: string } | undefined
-          if (group === undefined) return { success: false, error: `分组不存在：${groupId}` }
+            .prepare('SELECT workspace_id, default_flag FROM hy_group WHERE id = ?')
+            .get(groupKey) as { workspace_id: string; default_flag: number } | undefined
+          if (group === undefined) return { success: false, error: `分组不存在：${groupKey}` }
           workspaceId = group.workspace_id
+          // 默认分组归一成 NULL：group_id 为 NULL 才是「未分组」
+          groupId = group.default_flag === 1 ? null : groupKey
         }
 
         const now = Date.now()
-        const id = randomUUID()
-        const title = ''
         const sortIndex = nextConversationSortIndex(database, groupId)
 
         database
@@ -77,12 +97,11 @@ export function createConversationMethods(database: Database): ConversationMetho
             `INSERT INTO hy_conversation(id, workspace_id, group_id, title, sort_index, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
           )
-          .run(id, workspaceId, groupId, title, sortIndex, now, now)
+          .run(id, workspaceId, groupId, '', sortIndex, now, now)
 
-        // 只回调用方用得上的两个字段 | 列表是重拉的 整行传出去没人读
-        return { success: true, data: { id, workspaceId } }
+        return { success: true, data: { id, created: true } }
       } catch (err) {
-        return { success: false, error: errorText('新建会话', err) }
+        return { success: false, error: errorText('准备会话', err) }
       }
     },
     /**

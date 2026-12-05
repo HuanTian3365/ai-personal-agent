@@ -51,6 +51,14 @@ export interface AgentSendReq {
   conversationId: string
   message: MessageEventSend
   mode: SendMode
+  /**
+   * 草稿态 | 允许「这条会话还不存在就按 groupKey 建出来」再发
+   *
+   * groupKey 是 GroupNode.key（分组记录真实 id）：默认分组的 groupId 是 null，
+   * 只有 key 才指得到「哪个工作区的默认分组」。指向默认分组时归一成 group_id = NULL。
+   * 真会话发送也照常带上 —— conversationEnsure 幂等，已存在就什么都不做。
+   */
+  draft?: { groupKey: string | null }
 }
 export type AgentSendRes = Result<SendOutcome>
 export type AgentSendFun = (request: AgentSendReq) => AgentSendRes
@@ -181,27 +189,26 @@ export type GroupReorderFun = (request: GroupReorderReq) => GroupReorderRes
 export type ConversationListRes = Result<HYConversation[]>
 export type ConversationListFun = () => ConversationListRes
 
-// ========== 新建对话
-export interface ConversationCreateReq {
-  /** null = 未分组 落所属工作区的默认分组 */
-  groupId: string | null
+// ========== 确保会话存在 | 草稿态发送时由 main 调用 没开IPC通道
+/**
+ * id 已存在就什么都不做；不存在就按 groupKey 建一行
+ *
+ * 为什么不是「新建」而是「确保」：判「要不要建」这件事收在数据层里，
+ * 渲染层不用自己维护「这条落库了没有」，也就没有两处状态对不上的可能。
+ */
+export interface ConversationEnsureReq {
+  /** 会话 id | 渲染层生成的 uuid */
+  id: string
+  /** 所属分组 | 传 GroupNode.key；null = 未分组；指向默认分组时归一成 group_id = NULL */
+  groupKey: string | null
 }
-/** 只给调用方真用得上的字段 */
-export type ConversationCreateRes = Result<
-  Omit<
-    HYConversation,
-    | 'groupId'
-    | 'title'
-    | 'sortIndex'
-    | 'pinnedFlag'
-    | 'archivedFlag'
-    | 'lastMessageAt'
-    | 'expand'
-    | 'createdAt'
-    | 'updatedAt'
-  >
->
-export type ConversationCreateFun = (request: ConversationCreateReq) => ConversationCreateRes
+export interface ConversationEnsureData {
+  id: string
+  /** 本次调用是否真的插了一行（已存在为 false） */
+  created: boolean
+}
+export type ConversationEnsureRes = Result<ConversationEnsureData>
+export type ConversationEnsureFun = (request: ConversationEnsureReq) => ConversationEnsureRes
 
 // ========== 置顶 / 取消置顶
 export interface ConversationPinReq {

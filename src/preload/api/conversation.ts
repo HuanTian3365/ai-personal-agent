@@ -3,8 +3,6 @@ import { IPC } from '@shared/ipc'
 import type {
   ConversationArchiveReq,
   ConversationArchiveRes,
-  ConversationCreateReq,
-  ConversationCreateRes,
   ConversationForkReq,
   ConversationForkRes,
   ConversationInfoReq,
@@ -71,8 +69,6 @@ const conversationApi = {
   /** ====================  会话  ==================== */
   conversation: {
     list: (): Promise<ConversationListRes> => ipcRenderer.invoke(IPC.conversation.list),
-    create: (request: ConversationCreateReq): Promise<ConversationCreateRes> =>
-      ipcRenderer.invoke(IPC.conversation.create, request),
     info: (request: ConversationInfoReq): Promise<ConversationInfoRes> =>
       ipcRenderer.invoke(IPC.conversation.info, request),
     updateTitle: (request: ConversationUpdateTitleReq): Promise<ConversationUpdateTitleRes> =>

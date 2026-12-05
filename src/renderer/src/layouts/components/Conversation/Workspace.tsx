@@ -14,7 +14,6 @@ import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
 import type {
   ConversationArchiveFun,
-  ConversationCreateFun,
   ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -37,8 +36,6 @@ interface Props {
   sections: WorkspaceSection[]
   isLoading: boolean
   error: string | null
-  /** 新建对话 | 失败提示与跳转由最里层的行自己做 */
-  onConversationCreate: ToAsync<ConversationCreateFun>
   /** 请求新建分组：打开弹窗，真正落库由 Sidebar 那头做 */
   onGroupCreateRequest: (workspace: HYWorkspace) => void
   /** 分组展开 | 收起 */
@@ -62,7 +59,6 @@ export default function Workspace({
   sections,
   isLoading,
   error,
-  onConversationCreate,
   onGroupCreateRequest,
   onGroupExpand,
   onGroupRename,
@@ -124,7 +120,6 @@ export default function Workspace({
                 sortMode={section.workspace.setting.sortMode}
                 archiveFilter={section.workspace.setting.archiveFilter}
                 onWorkspaceUpdateView={onWorkspaceUpdateView}
-                onConversationCreate={onConversationCreate}
                 onGroupExpand={onGroupExpand}
                 onGroupRename={onGroupRename}
                 onGroupDelete={onGroupDelete}

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
 import { agentApi, conversationApi, expandApi } from '@renderer/lib/ipc'
 import type {
   ConversationArchiveFun,
-  ConversationCreateFun,
   ConversationForkFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -36,8 +36,6 @@ export interface UseWorkspaceListResult {
   groupCreate: ToAsync<GroupCreateFun>
   /** 分组展开|收起 */
   groupExpand: ToAsync<GroupExpandFun>
-  /** 新建对话 | 返回新建出来的 id，跳转由调用方决定 */
-  conversationCreate: ToAsync<ConversationCreateFun>
   /** 改标题 | 成功后靠 title 事件回填，本层不改本地状态 */
   conversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
   /** 重命名分组 */
@@ -71,6 +69,14 @@ export interface GroupNode {
   isOpen: boolean
   /** 对话列表 */
   conversations: HYConversation[]
+  /**
+   * 本组是否落着当前那条草稿会话 | null = 没有
+   *
+   * 草稿 = 路由里有 id、库里没有行。它不是 HYConversation，不进 conversations：
+   * 进了会被排序、被拖拽、被重排提交，而这几件事都要求 id 在库里。
+   * 这里只记 id，渲染由 Group 单独插一行草稿占位，位置在第一个非置顶行之前。
+   */
+  draftId: string | null
 }
 
 /** 一个工作区块（侧栏的顶层区块） */
@@ -90,6 +96,7 @@ export interface WorkspaceSection {
  * 怎么把三段数据摆成树，写在文件末尾的 buildWorkspaceSections 里，这里只负责拿数据和改数据。
  */
 export function useConversationList(): UseWorkspaceListResult {
+  const location = useLocation()
   // 工作区|分组|对话
   const [workspaces, setWorkspaces] = useState<HYWorkspace[]>([])
   const [groups, setGroups] = useState<HYGroup[]>([])
@@ -97,10 +104,24 @@ export function useConversationList(): UseWorkspaceListResult {
   // 加载状态|错误信息
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * 当前打开的是一条草稿会话吗 | 判据只有一条：路由里有 id，而库里没有这一行
+   *
+   * 不另设状态：切走路由就没了，不需要清理。groupKey 来自 query（分组记录 id）；
+   * 没有 query 的链接由 buildWorkspaceSections 兜到缺省工作区的默认分组。
+   */
+  const draft = useMemo<{ id: string; groupKey: string | null } | null>(() => {
+    const match = /^\/chat\/([^/]+)\/?$/.exec(location.pathname)
+    if (match === null) return null
+    const id = match[1]
+    if (id === undefined || id === '') return null
+    if (conversations.some((conversation) => conversation.id === id)) return null
+    return { id, groupKey: new URLSearchParams(location.search).get('groupKey') }
+  }, [location.pathname, location.search, conversations])
   /** 侧边栏树状数据 */
   const sections = useMemo<WorkspaceSection[]>(
-    () => buildWorkspaceSections(workspaces, groups, conversations),
-    [workspaces, groups, conversations]
+    () => buildWorkspaceSections(workspaces, groups, conversations, draft),
+    [workspaces, groups, conversations, draft]
   )
 
   /** 拉取侧边栏数据 */
@@ -127,18 +148,41 @@ export function useConversationList(): UseWorkspaceListResult {
     void refresh()
   }, [refresh])
 
+  /**
+   * 会话列表的即时镜像
+   *
+   * 事件处理器里要判「这条是不是还没进列表」，读 state 拿到的是上一帧的旧值，
+   * 所以另存一份 ref，随 state 同步。
+   */
+  const conversationsRef = useRef<HYConversation[]>([])
+  useEffect(() => {
+    conversationsRef.current = conversations
+  }, [conversations])
+
   // 事件监听
   useEffect(() => {
+    /** 列表里没有这条就整棵重拉：草稿刚被 main 建出来，侧栏还拿着旧的那份 */
+    const reloadIfMissing = (conversationId: string): void => {
+      if (conversationsRef.current.some((c) => c.id === conversationId)) return
+      void refresh()
+    }
     const off = agentApi.onEvent(({ event }) => {
       // 标题更新
       if (event.type === 'title') {
+        // 列表里还没有这一行（草稿刚落库、重拉还没回来）就先重拉，标题以库里的为准
+        if (!conversationsRef.current.some((c) => c.id === event.conversationId)) {
+          void refresh()
+          return
+        }
         setConversations((prev) =>
           prev.map((c) => (c.id === event.conversationId ? { ...c, title: event.title } : c))
         )
       }
+      // 草稿首次发送：main 在 ensure 之后才发 turn-start，所以这时重拉一定拿得到真行
+      if (event.type === 'turn-start') reloadIfMissing(event.conversationId)
     })
     return off
-  }, [])
+  }, [refresh])
 
   /** ====================  方法  ==================== */
 
@@ -168,30 +212,6 @@ export function useConversationList(): UseWorkspaceListResult {
       return { success: true, data: undefined }
     },
     [refresh]
-  )
-
-  /** 新建对话 | 只负责建出来并让它在侧栏看得见，跳转交给调用方 */
-  const conversationCreate = useCallback<ToAsync<ConversationCreateFun>>(
-    async (request) => {
-      const res = await conversationApi.conversationCreate(request)
-      // 失败原样交出去 不在这里提示
-      if (!res.success) return res
-      const created = res.data
-      // 对话落在哪条分组上 | groupId为null时落该工作区的默认分组 按defaultFlag找不拼id
-      const target =
-        request.groupId === null
-          ? groups.find((g) => g.defaultFlag && g.workspaceId === created.workspaceId)
-          : groups.find((g) => g.id === request.groupId)
-      // 收起就先展开 否则新对话建好了侧栏看不见
-      // 展开失败不阻断 对话已经落地 最多是侧栏要手动点开
-      if (target !== undefined && target.openStatus === false) {
-        await conversationApi.groupExpand({ id: target.id, open: true })
-      }
-      await refresh()
-      setError(null)
-      return { success: true, data: created }
-    },
-    [groups, refresh]
   )
 
   /** 分组展开状态切换 */
@@ -347,7 +367,6 @@ export function useConversationList(): UseWorkspaceListResult {
     groupRename,
     groupDelete,
     groupReorder,
-    conversationCreate,
     conversationUpdateTitle,
     conversationPin,
     conversationReorder,
@@ -386,8 +405,19 @@ function compareByRecent(a: HYConversation, b: HYConversation): number {
 function buildWorkspaceSections(
   workspaces: HYWorkspace[],
   groups: HYGroup[],
-  conversations: HYConversation[]
+  conversations: HYConversation[],
+  draft: { id: string; groupKey: string | null } | null
 ): WorkspaceSection[] {
+  /**
+   * 草稿落在哪个分组 | 没有 query 的链接兜到缺省工作区的默认分组
+   *
+   * 缺省工作区取 workspaces[0]：workspaceList 按 sort_index 升序读，
+   * 而 DEFAULT_WORKSPACE 第一条就是缺省工作区 —— 两处任一变都要同步。
+   */
+  const fallbackGroupKey =
+    groups.find((group) => group.defaultFlag && group.workspaceId === workspaces[0]?.id)?.id ?? null
+  const draftGroupKey = draft === null ? null : (draft.groupKey ?? fallbackGroupKey)
+
   return workspaces.map((workspace) => {
     // 排序方式按工作区分别记 | 手动按 sortIndex 最近更新按最后一条消息时间
     const compare = workspace.setting.sortMode === 'recent' ? compareByRecent : compareByManual
@@ -403,7 +433,8 @@ function buildWorkspaceSections(
         isDefault: false,
         path: group.path,
         isOpen: group.openStatus,
-        conversations: conversations.filter((c) => c.groupId === group.id).sort(compare)
+        conversations: conversations.filter((c) => c.groupId === group.id).sort(compare),
+        draftId: draft !== null && draftGroupKey === group.id ? draft.id : null
       }))
 
     // 默认分组（未分组）最后 push，所以永远排在同工作区末尾
@@ -418,7 +449,8 @@ function buildWorkspaceSections(
         isOpen: virtual.openStatus,
         conversations: conversations
           .filter((c) => c.groupId === null && c.workspaceId === workspace.id)
-          .sort(compare)
+          .sort(compare),
+        draftId: draft !== null && draftGroupKey === virtual.id ? draft.id : null
       })
     }
     return { workspace, groups: nodes }

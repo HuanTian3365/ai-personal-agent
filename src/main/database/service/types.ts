@@ -1,6 +1,6 @@
 import type {
   ConversationArchiveFun,
-  ConversationCreateFun,
+  ConversationEnsureFun,
   ConversationForkFun,
   ConversationInfoFun,
   ConversationListFun,
@@ -51,8 +51,8 @@ export interface DatabaseRepository {
   /** ====================  会话  ==================== */
   /** 全部对话，按组内手动顺序返回 */
   conversationList: ConversationListFun
-  /** 新建会话 */
-  conversationCreate: ConversationCreateFun
+  /** 确保会话存在 | 草稿态发送时补建，已存在则不动 */
+  conversationEnsure: ConversationEnsureFun
   /** 置顶 / 取消置顶 | 顺带把 sort_index 提到组内最大 落对应段最前 */
   conversationPin: ConversationPinFun
   /** 组内重排 | 按显示顺序整段重写 sort_index */

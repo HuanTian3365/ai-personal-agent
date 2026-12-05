@@ -43,7 +43,6 @@ export const IPC = {
   /** 侧栏第三层 */
   conversation: {
     list: 'conversation:list',
-    create: 'conversation:create',
     info: 'conversation:info',
     /** 改标题 | 成功后推 title 事件，侧栏与对话页同一处更新 */
     updateTitle: 'conversation:updateTitle',

@@ -18,7 +18,6 @@ import type {
   AgentSendReq,
   AgentSnapshotReq,
   ConversationArchiveReq,
-  ConversationCreateReq,
   ConversationForkReq,
   ConversationInfoReq,
   ConversationPinReq,
@@ -61,8 +60,6 @@ export const conversationApi = {
   /** ====================  会话  ==================== */
   /** 会话列表 */
   conversationList: () => window.api.conversation.list(),
-  /** 新建会话 */
-  conversationCreate: (request: ConversationCreateReq) => window.api.conversation.create(request),
   /** 会话信息 */
   conversationInfo: (request: ConversationInfoReq) => window.api.conversation.info(request),
   /** 改标题 */

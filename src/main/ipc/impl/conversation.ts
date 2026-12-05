@@ -140,16 +140,6 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
   /** ====================  会话  ==================== */
   // 会话列表
   ipcMain.handle(IPC.conversation.list, () => getRepository().conversationList())
-  // 新建对话
-  ipcMain.handle(IPC.conversation.create, (_event, request: unknown) => {
-    const fields = objectInput(request)
-    if (fields === null) return { success: false, error: '入参必须是对象' }
-    const { groupId } = fields
-    if (groupId !== null && (typeof groupId !== 'string' || groupId.trim() === '')) {
-      return { success: false, error: '分组id必须是非空字符串或null' }
-    }
-    return getRepository().conversationCreate({ groupId })
-  })
   // 获取对话信息
   ipcMain.handle(IPC.conversation.info, (_event, request: unknown) => {
     const fields = objectInput(request)
