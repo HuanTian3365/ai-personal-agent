@@ -31,7 +31,7 @@ import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import {
   useSortable,
   SortableContext,
@@ -43,6 +43,7 @@ import { DndContext, PointerSensor, pointerWithin, useSensor, useSensors } from 
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import type {
+  ConversationArchiveFun,
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -67,6 +68,8 @@ interface Props {
   onConversationReorder: ToAsync<ConversationReorderFun>
   /** 改对话标题 */
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
+  /** 归档对话 */
+  onConversationArchive: ToAsync<ConversationArchiveFun>
 }
 
 export default function Group({
@@ -77,9 +80,11 @@ export default function Group({
   onGroupDelete,
   onConversationPin,
   onConversationReorder,
-  onConversationUpdateTitle
+  onConversationUpdateTitle,
+  onConversationArchive
 }: Props): React.JSX.Element {
   const navigate = useNavigate()
+  const location = useLocation()
   /** 重命名弹窗 */
   const [renameFlag, setRenameFlag] = useState(false)
   /** 删除弹窗 */
@@ -149,6 +154,16 @@ export default function Group({
   function handleConversationRename(id: string): void {
     const target = group.conversations.find((conversation) => conversation.id === id)
     if (target !== undefined) setRenameTarget(target)
+  }
+
+  /** 归档 | 失败给提示；归档的正好是当前打开的那条就退回默认页 */
+  async function handleConversationArchive(id: string): Promise<void> {
+    const res = await onConversationArchive({ id })
+    if (!res.success) {
+      toast.error(res.error)
+      return
+    }
+    if (location.pathname === `/chat/${id}`) navigate('/')
   }
 
   /** 在本组新建一条对话 | 建失败给提示，建成功就跳过去 */
@@ -227,6 +242,7 @@ export default function Group({
                       conversation={conversation}
                       onPin={handleConversationPin}
                       onRename={handleConversationRename}
+                      onArchive={(id) => void handleConversationArchive(id)}
                       reorderDisabled={
                         conversationDragPinned !== null &&
                         conversation.pinnedFlag !== conversationDragPinned

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
 import { agentApi, conversationApi, expandApi } from '@renderer/lib/ipc'
 import type {
+  ConversationArchiveFun,
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -45,6 +46,8 @@ export interface UseWorkspaceListResult {
   conversationPin: ToAsync<ConversationPinFun>
   /** 组内重排 | 先改本地顺序再落库 失败翻回原顺序 */
   conversationReorder: ToAsync<ConversationReorderFun>
+  /** 归档 | 成功后整棵重拉，被归档的行由树构建那边滤掉 */
+  conversationArchive: ToAsync<ConversationArchiveFun>
 }
 
 /** 一个工作区下的分组节点；默认分组（未分组）也占一个位置 */
@@ -298,6 +301,16 @@ export function useConversationList(): UseWorkspaceListResult {
     [conversations]
   )
 
+  /** 归档 | 成功就整棵重拉：被归档的行由 buildWorkspaceSections 滤掉 */
+  const conversationArchive = useCallback<ToAsync<ConversationArchiveFun>>(
+    async (request) => {
+      const res = await conversationApi.conversationArchive(request)
+      if (res.success) await refresh()
+      return res
+    },
+    [refresh]
+  )
+
   return {
     sections,
     isLoading,
@@ -310,7 +323,8 @@ export function useConversationList(): UseWorkspaceListResult {
     conversationCreate,
     conversationUpdateTitle,
     conversationPin,
-    conversationReorder
+    conversationReorder,
+    conversationArchive
   }
 }
 
@@ -345,7 +359,9 @@ function buildWorkspaceSections(
         isDefault: false,
         path: group.path,
         isOpen: group.openStatus,
-        conversations: conversations.filter((c) => c.groupId === group.id).sort(compareConversation)
+        conversations: conversations
+          .filter((c) => !c.archivedFlag && c.groupId === group.id)
+          .sort(compareConversation)
       }))
 
     // 默认分组（未分组）最后 push，所以永远排在同工作区末尾
@@ -359,7 +375,7 @@ function buildWorkspaceSections(
         path: null,
         isOpen: virtual.openStatus,
         conversations: conversations
-          .filter((c) => c.groupId === null && c.workspaceId === workspace.id)
+          .filter((c) => !c.archivedFlag && c.groupId === null && c.workspaceId === workspace.id)
           .sort(compareConversation)
       })
     }

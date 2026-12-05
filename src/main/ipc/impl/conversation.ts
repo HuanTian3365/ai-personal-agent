@@ -3,7 +3,8 @@ import { getHistoryMessage } from '../../../core/export'
 import { getRepository } from '../../database'
 import { errorText } from '@main/utils/error'
 import { objectInput } from '@main/utils/input'
-import { emitTitle } from '@main/runtime/run'
+import { emitTitle, abortRun, isRunning } from '@main/runtime/run'
+import { clearQueue } from '@main/runtime/queue'
 import { shell } from 'electron'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
@@ -176,6 +177,23 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
       return { success: false, error: '对话顺序里存在重复的对话id' }
     }
     return getRepository().conversationReorder({ groupId, ids: ids as string[] })
+  })
+  // 归档 | 顺序要紧：先写归档列，再掐断，最后清排队
+  // 反过来的话，掐断之后 core 的收尾事件会让这一行在界面上闪一下又回来
+  ipcMain.handle(IPC.conversation.archive, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { id } = fields
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { success: false, error: '对话id不合法' }
+    }
+    const res = getRepository().conversationArchive({ id })
+    if (!res.success) return res
+    // 正在跑就掐断：归档的会话不该继续消耗
+    if (isRunning(id)) abortRun(id)
+    // 排队里没发出去的直接丢掉，否则以后取消归档它们会冒出来
+    clearQueue(id)
+    return res
   })
   /** ====================  消息  ==================== */
   // 消息列表

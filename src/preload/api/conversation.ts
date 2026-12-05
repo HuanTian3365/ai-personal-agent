@@ -1,6 +1,8 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
+  ConversationArchiveReq,
+  ConversationArchiveRes,
   ConversationCreateReq,
   ConversationCreateRes,
   ConversationInfoReq,
@@ -72,7 +74,9 @@ const conversationApi = {
     pin: (request: ConversationPinReq): Promise<ConversationPinRes> =>
       ipcRenderer.invoke(IPC.conversation.pin, request),
     reorder: (request: ConversationReorderReq): Promise<ConversationReorderRes> =>
-      ipcRenderer.invoke(IPC.conversation.reorder, request)
+      ipcRenderer.invoke(IPC.conversation.reorder, request),
+    archive: (request: ConversationArchiveReq): Promise<ConversationArchiveRes> =>
+      ipcRenderer.invoke(IPC.conversation.archive, request)
   },
   /** ====================  消息  ==================== */
   message: {

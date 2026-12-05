@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 会话消息队列
  *
  * 生成期间用户再次发送时先落在这里
@@ -66,6 +66,17 @@ export function listQueue(conversationId: string): HYEQueueItem[] {
 /** 更新队列 */
 function write(conversationId: string, queue: HYEQueueItem[]): void {
   queues.set(conversationId, queue)
+}
+
+/**
+ * 清空该会话的排队
+ *
+ * 归档时用：队列留着的话，以后取消归档会把这些没发出去的消息重新发出去。
+ * 只清内存与库里的排队，正在跑的那一轮由调用方另行掐断。
+ */
+export function clearQueue(conversationId: string): void {
+  write(conversationId, [])
+  persist(conversationId)
 }
 
 /** 把内存里的队列写回库 */

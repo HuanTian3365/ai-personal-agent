@@ -15,6 +15,7 @@ type ConversationMethods = Pick<
   | 'conversationCreate'
   | 'conversationPin'
   | 'conversationReorder'
+  | 'conversationArchive'
   | 'conversationUpdateTitle'
   | 'conversationInfo'
   | 'conversationReadTitle'
@@ -140,6 +141,23 @@ export function createConversationMethods(database: Database): ConversationMetho
         return { success: true, data: undefined }
       } catch (err) {
         return { success: false, error: errorText('会话重排', err) }
+      }
+    },
+    /**
+     * 归档一条对话
+     *
+     * 只写列，不动 sort_index 也不动 updated_at：
+     * 以后取消归档要回原位，槽位留着就好。
+     */
+    conversationArchive(request) {
+      try {
+        const info = database
+          .prepare('UPDATE hy_conversation SET archived_flag = 1 WHERE id = ?')
+          .run(request.id)
+        if (info.changes === 0) return { success: false, error: '会话不存在' }
+        return { success: true, data: undefined }
+      } catch (err) {
+        return { success: false, error: errorText('归档会话', err) }
       }
     },
     /** 更新会话标题 | 顺手更新 updated_at 侧栏按它排「最近更新」 */

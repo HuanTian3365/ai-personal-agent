@@ -48,7 +48,9 @@ export const IPC = {
     /** 置顶 / 取消置顶 */
     pin: 'conversation:pin',
     /** 按给定顺序整段重写该分组内对话的顺序 */
-    reorder: 'conversation:reorder'
+    reorder: 'conversation:reorder',
+    /** 归档 | 先写列再掐断，见 handler 里的顺序说明 */
+    archive: 'conversation:archive'
   },
   /** 对话正文 */
   message: {

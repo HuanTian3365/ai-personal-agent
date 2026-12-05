@@ -1,4 +1,5 @@
 import type {
+  ConversationArchiveFun,
   ConversationCreateFun,
   ConversationInfoFun,
   ConversationListFun,
@@ -52,6 +53,8 @@ export interface DatabaseRepository {
   conversationPin: ConversationPinFun
   /** 组内重排 | 按显示顺序整段重写 sort_index */
   conversationReorder: ConversationReorderFun
+  /** 归档一条对话 | 只写 archived_flag，不动 sort_index */
+  conversationArchive: ConversationArchiveFun
   /** 更新对话标题 | 标题生成后由core回写 */
   conversationUpdateTitle: ConversationUpdateTitleFun
   /** 获取对话信息 */

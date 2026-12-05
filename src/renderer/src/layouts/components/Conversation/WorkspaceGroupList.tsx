@@ -6,6 +6,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import Group from './Group'
 import type { GroupNode } from '@renderer/hooks/useConversationList'
 import type {
+  ConversationArchiveFun,
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -40,6 +41,8 @@ interface Props {
   onConversationReorder: ToAsync<ConversationReorderFun>
   /** 改对话标题 */
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
+  /** 归档对话 */
+  onConversationArchive: ToAsync<ConversationArchiveFun>
 }
 
 export default function WorkspaceGroupList({
@@ -52,7 +55,8 @@ export default function WorkspaceGroupList({
   onGroupReorder,
   onConversationPin,
   onConversationReorder,
-  onConversationUpdateTitle
+  onConversationUpdateTitle,
+  onConversationArchive
 }: Props): React.JSX.Element {
   // 移动超过5px才算拖动 | 否则点标题行会先被当成拖拽 展开收起就点不动了
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
@@ -97,6 +101,7 @@ export default function WorkspaceGroupList({
             onConversationPin={onConversationPin}
             onConversationReorder={onConversationReorder}
             onConversationUpdateTitle={onConversationUpdateTitle}
+            onConversationArchive={onConversationArchive}
           />
         ))}
       </SortableContext>

@@ -12,6 +12,7 @@ import { CircleX, Loader } from 'lucide-react'
 import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
 import type {
+  ConversationArchiveFun,
   ConversationCreateFun,
   ConversationPinFun,
   ConversationReorderFun,
@@ -46,6 +47,8 @@ interface Props {
   onConversationReorder: ToAsync<ConversationReorderFun>
   /** 改对话标题 */
   onConversationUpdateTitle: ToAsync<ConversationUpdateTitleFun>
+  /** 归档对话 */
+  onConversationArchive: ToAsync<ConversationArchiveFun>
 }
 
 export default function Workspace({
@@ -60,7 +63,8 @@ export default function Workspace({
   onGroupReorder,
   onConversationPin,
   onConversationReorder,
-  onConversationUpdateTitle
+  onConversationUpdateTitle,
+  onConversationArchive
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -109,6 +113,7 @@ export default function Workspace({
                 onConversationPin={onConversationPin}
                 onConversationReorder={onConversationReorder}
                 onConversationUpdateTitle={onConversationUpdateTitle}
+                onConversationArchive={onConversationArchive}
               />
             </SidebarMenu>
           </SidebarGroupContent>

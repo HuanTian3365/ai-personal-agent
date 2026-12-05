@@ -17,6 +17,7 @@ import type {
   AgentQueueUpdateReq,
   AgentSendReq,
   AgentSnapshotReq,
+  ConversationArchiveReq,
   ConversationCreateReq,
   ConversationInfoReq,
   ConversationPinReq,
@@ -67,6 +68,9 @@ export const conversationApi = {
   /** 组内重排 | 按显示顺序整段重写 */
   conversationReorder: (request: ConversationReorderReq) =>
     window.api.conversation.reorder(request),
+  /** 归档 */
+  conversationArchive: (request: ConversationArchiveReq) =>
+    window.api.conversation.archive(request),
   /** ====================  消息  ==================== */
   /** 消息列表 */
   messageList: (request: MessageListReq) => window.api.message.list(request)

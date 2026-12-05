@@ -32,7 +32,7 @@ function createWindow(): void {
   // 页面首帧准备好之后再显示窗口，避免白屏闪烁。
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
-    if (is.dev) mainWindow.webContents.openDevTools()
+    // if (is.dev) mainWindow.webContents.openDevTools()
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {

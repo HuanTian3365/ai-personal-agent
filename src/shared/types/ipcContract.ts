@@ -213,6 +213,13 @@ export interface ConversationReorderReq {
 export type ConversationReorderRes = Result
 export type ConversationReorderFun = (request: ConversationReorderReq) => ConversationReorderRes
 
+// ========== 归档
+export interface ConversationArchiveReq {
+  id: string
+}
+export type ConversationArchiveRes = Result
+export type ConversationArchiveFun = (request: ConversationArchiveReq) => ConversationArchiveRes
+
 // ========== 获取对话信息
 export interface ConversationInfoReq {
   id: string
