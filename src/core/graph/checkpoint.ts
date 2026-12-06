@@ -8,7 +8,7 @@ import type {
   CheckpointTuple
 } from '@langchain/langgraph-checkpoint'
 import type BetterSqlite3 from 'better-sqlite3'
-import { DDL_MESSAGE } from '@shared/table'
+import { DDL_MESSAGE, DDL_TURN } from '@shared/table'
 import type { HYEMessageCustom, HYEMessageExpand } from '@shared/types/hyExpand'
 import type { HYMessage } from '@shared/types/hyEntity'
 
@@ -24,6 +24,9 @@ import type { HYMessage } from '@shared/types/hyEntity'
  * 只保留序列化外壳 lc / type / id，正文全在 kwargs（见 `toRow`）。
  * 行主键就是消息身份 `message.id`：界面块 / 队列项 / 重放查重都按它认消息。
  *
+ * 轮归属（turn_id）在这一层统一盖：落库前查本会话当前 running 轮（hy_turn），
+ * 把它的 id 盖到所有新增消息上——不管这条消息是节点产出的、图输入的、还是 updateState 补写的。
+ *
  * 三条硬约束：
  * - 消息只增不删：`RemoveMessage` 会让 messages 变短，这里显式抛错而不是静默忽略
  * - 不做中断恢复（resume）：`putWrites` 空实现，`pendingWrites` 固定 `[]`
@@ -32,12 +35,14 @@ import type { HYMessage } from '@shared/types/hyEntity'
 
 const MESSAGES = 'hy_message'
 const CONVERSATIONS = 'hy_conversation'
+const TURNS = 'hy_turn'
 
 /** 消息行 */
 interface MessageRow {
   id: string
   conversation_id: string
   seq: number
+  turn_id: string | null
   source_data: string
   message: string
   metadata: string
@@ -74,6 +79,8 @@ class SqliteSaver extends BaseCheckpointSaver {
   private selectLedgerStmt!: BetterSqlite3.Statement
   private updateLedgerStmt!: BetterSqlite3.Statement
   private clearMessagesStmt!: BetterSqlite3.Statement
+  private selectRunningTurnStmt!: BetterSqlite3.Statement
+  private clearTurnsStmt!: BetterSqlite3.Statement
 
   constructor(database: BetterSqlite3.Database) {
     super()
@@ -85,18 +92,20 @@ class SqliteSaver extends BaseCheckpointSaver {
     if (this.ready) return
 
     // 表结构只有一份 在 @shared/table.ts | main 建新库 这里兜 core 单独跑(pnpm test)
+    // core 也要用 hy_turn(查 running 轮盖 turn_id)，所以两张都建
     this.database.exec(DDL_MESSAGE)
+    this.database.exec(DDL_TURN)
 
     this.countStmt = this.database.prepare(
       `SELECT COUNT(*) AS n FROM ${MESSAGES} WHERE conversation_id = ?`
     )
     this.insertStmt = this.database.prepare(
       `INSERT INTO ${MESSAGES}
-       (id, conversation_id, seq, source_data, message, metadata, expand, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, conversation_id, seq, turn_id, source_data, message, metadata, expand, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     this.selectMessagesStmt = this.database.prepare(
-      `SELECT id, conversation_id, seq, source_data, message, metadata, expand, created_at
+      `SELECT id, conversation_id, seq, turn_id, source_data, message, metadata, expand, created_at
        FROM ${MESSAGES} WHERE conversation_id = ? ORDER BY seq ASC`
     )
     this.selectLedgerStmt = this.database.prepare(
@@ -108,6 +117,10 @@ class SqliteSaver extends BaseCheckpointSaver {
     this.clearMessagesStmt = this.database.prepare(
       `DELETE FROM ${MESSAGES} WHERE conversation_id = ?`
     )
+    this.selectRunningTurnStmt = this.database.prepare(
+      `SELECT id FROM ${TURNS} WHERE conversation_id = ? AND status = 'running' ORDER BY seq DESC LIMIT 1`
+    )
+    this.clearTurnsStmt = this.database.prepare(`DELETE FROM ${TURNS} WHERE conversation_id = ?`)
 
     this.ready = true
   }
@@ -156,9 +169,19 @@ class SqliteSaver extends BaseCheckpointSaver {
     }
     const added = messages.slice(stored.n)
 
+    // 本会话当前 running 轮 id | 所有新增消息都盖成它的 turn_id（轮 id = 该轮首条用户消息 id）
+    // 正常每轮由 main 开轮时写一行 running；查不到说明这轮没开或有残留，记日志兜底
+    const runningTurn = this.selectRunningTurnStmt.get(threadId) as { id: string } | undefined
+    const turnId = runningTurn?.id ?? null
+    if (turnId === null && added.length > 0) {
+      console.warn(`[checkpoint] 会话 ${threadId} 落库时没有 running 轮，turn_id 将写空`)
+    }
+
     // 先序列化（async），再同步写事务 | better-sqlite3 的事务不能跨 await
     const now = Date.now()
-    const rows = await Promise.all(added.map((message) => this.toRow(message, metadata, now)))
+    const rows = await Promise.all(
+      added.map((message) => this.toRow(message, metadata, now, turnId))
+    )
 
     // 账本：摘掉 messages 再序列化，否则白序列化全量历史
     const channelValues = { ...(prepared.channel_values ?? {}) }
@@ -258,11 +281,12 @@ class SqliteSaver extends BaseCheckpointSaver {
     // 不写库
   }
 
-  /** 删会话 | 连带删消息 消息只增不删是指会话内部 */
+  /** 删会话 | 连带删消息与轮 消息只增不删是指会话内部 */
   async deleteThread(threadId: string): Promise<void> {
     this.ensureSchema()
     const remove = this.database.transaction(() => {
       this.clearMessagesStmt.run(threadId)
+      this.clearTurnsStmt.run(threadId)
       this.updateLedgerStmt.run(EMPTY_LEDGER, threadId)
     })
     remove()
@@ -273,12 +297,14 @@ class SqliteSaver extends BaseCheckpointSaver {
    *
    * 外壳只留 lc / type / id，正文全在 kwargs。
    * hy_custom 塞进 kwargs 跟着正文走；HYMessage 是行级信息 不序列化。
+   * turn_id 是行级列，单独传进来（见 put 里的 running 轮查询）。
    */
   private async toRow(
     message: BaseMessage,
     metadata: CheckpointMetadata,
-    now: number
-  ): Promise<{ id: string; rest: [string, string, string, string, number] }> {
+    now: number,
+    turnId: string | null
+  ): Promise<{ id: string; rest: [string | null, string, string, string, string, number] }> {
     const [, serialized] = await this.serde.dumpsTyped(message)
     const text = typeof serialized === 'string' ? serialized : new TextDecoder().decode(serialized)
     const outer = JSON.parse(text) as {
@@ -303,6 +329,7 @@ class SqliteSaver extends BaseCheckpointSaver {
     return {
       id: rowId,
       rest: [
+        turnId,
         JSON.stringify(sourceData),
         JSON.stringify(kwargs),
         JSON.stringify(metadata),
@@ -335,6 +362,7 @@ class SqliteSaver extends BaseCheckpointSaver {
       id: row.id,
       conversationId: row.conversation_id,
       seq: row.seq,
+      turnId: row.turn_id,
       sourceData: JSON.parse(row.source_data) as Record<string, unknown>,
       metadata: JSON.parse(row.metadata) as CheckpointMetadata,
       expand: JSON.parse(row.expand) as HYEMessageExpand,

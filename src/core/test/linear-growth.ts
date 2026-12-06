@@ -70,6 +70,7 @@ async function main(): Promise<void> {
   database.exec(`
     CREATE TABLE IF NOT EXISTS ${MESSAGES} (
       id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, seq INTEGER NOT NULL,
+      turn_id TEXT,
       source_data TEXT NOT NULL, message TEXT NOT NULL,
       metadata TEXT NOT NULL DEFAULT '{}', expand TEXT NOT NULL DEFAULT '{}',
       created_at BIGINT NOT NULL, UNIQUE (conversation_id, seq)

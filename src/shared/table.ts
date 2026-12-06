@@ -25,6 +25,8 @@ export const TABLE_GROUP = 'hy_group'
 export const TABLE_CONVERSATION = 'hy_conversation'
 /** 正文:一条消息一行(表名) */
 export const TABLE_MESSAGE = 'hy_message'
+/** 轮:一次用户发起 到 这轮结束(表名) */
+export const TABLE_TURN = 'hy_turn'
 
 /** 元信息: schema 版本、以后的杂项开关 */
 export const DDL_META = `
@@ -94,6 +96,7 @@ CREATE TABLE IF NOT EXISTS hy_message
     id              TEXT PRIMARY KEY,                -- 消息主键，本地生成 UUID v4
     conversation_id TEXT    NOT NULL,                -- 所属对话，即 LangGraph 的 thread_id
     seq             INTEGER NOT NULL,                -- 会话内序号，从 1 起单调递增
+    turn_id         TEXT,                            -- 所属轮 id(=该轮首条用户消息 id)；无轮为 NULL，按对话内轮号对得上 hy_turn
 
     source_data     TEXT    NOT NULL,                -- LangChain 序列化外壳 { lc, type, id }
     message         TEXT    NOT NULL,                -- kwargs 完整 JSON，含 hy_custom
@@ -103,4 +106,22 @@ CREATE TABLE IF NOT EXISTS hy_message
     created_at      BIGINT  NOT NULL,                -- 写入时间，Unix 毫秒
 
     UNIQUE (conversation_id, seq)                    -- 同一会话内 seq 唯一，取数靠它排序
+);`
+
+/** 轮: 一次用户发起 到 这轮结束，一轮一行 */
+export const DDL_TURN = `
+-- 轮：一次用户发起 到 这轮结束
+-- 轮 id = 开启该轮的用户消息 id（不另生成），保证实时层 / 投影层 / 本表三处同源
+CREATE TABLE IF NOT EXISTS hy_turn
+(
+    id              TEXT PRIMARY KEY,                -- 轮 id = 该轮首条用户消息 id
+    conversation_id TEXT    NOT NULL,                -- 所属对话
+    seq             INTEGER NOT NULL,                -- 会话内第几轮，从 1 起
+    status          TEXT    NOT NULL,                -- running / done / aborted
+    start_seq       INTEGER NOT NULL,                -- 这轮从第几条消息开始（hy_message.seq）
+    end_seq         INTEGER,                         -- 到第几条结束；跑着的时候为 NULL
+    usage           TEXT    NOT NULL DEFAULT '{}',   -- 用量/耗时 JSON；第四步才填，先留位
+    created_at      BIGINT  NOT NULL,                -- 创建时间，Unix 毫秒
+    updated_at      BIGINT  NOT NULL,                -- 最后修改时间，Unix 毫秒
+    UNIQUE (conversation_id, seq)                    -- 同一会话内轮号唯一
 );`

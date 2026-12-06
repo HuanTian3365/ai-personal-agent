@@ -343,6 +343,35 @@ async function main(): Promise<void> {
     `  ${MESSAGES} 4 条共 ${size.bytes} 字节 | 平均 ${Math.round(size.bytes / 4)} 字节/条`
   )
 
+  console.log('\n[12] turn_id：有 running 轮时盖号')
+  // 新会话 + 一行 running 轮，验证 put 给新增消息盖 turn_id（计划 03 第一步核心验收点）
+  const TURN_THREAD = 'conv-turnid'
+  database.prepare(`INSERT INTO hy_conversation (id) VALUES (?)`).run(TURN_THREAD)
+  database
+    .prepare(
+      `INSERT INTO hy_turn (id, conversation_id, seq, status, start_seq, end_seq, usage, created_at, updated_at)
+       VALUES (?, ?, ?, 'running', ?, NULL, '{}', ?, ?)`
+    )
+    .run('turn-a', TURN_THREAD, 1, 1, Date.now(), Date.now())
+  await saver.put(
+    { configurable: { thread_id: TURN_THREAD } },
+    makeCheckpoint('cp-t1', [
+      new HumanMessage({ content: '第一句', id: 'tid-h1' }),
+      new AIMessage({ content: '回一句', id: 'tid-a1' })
+    ]),
+    makeMetadata('input', 0)
+  )
+  const turnState = await saver.getTuple({ configurable: { thread_id: TURN_THREAD } })
+  const turnMsgs = (turnState?.checkpoint.channel_values?.messages ?? []) as BaseMessage[]
+  check(
+    '两条都盖了 turn_id = turn-a',
+    turnMsgs.every((m) => m.HYMessage?.turnId === 'turn-a')
+  )
+  const turnCount = database
+    .prepare(`SELECT COUNT(*) AS n FROM ${MESSAGES} WHERE conversation_id = ? AND turn_id = ?`)
+    .get(TURN_THREAD, 'turn-a') as { n: number }
+  check('按轮查消息能查到 2 条', turnCount.n === 2, `实际 ${turnCount.n}`)
+
   database.close()
 
   console.log(`\n========== ${passed} 通过 / ${failed} 失败 ==========`)

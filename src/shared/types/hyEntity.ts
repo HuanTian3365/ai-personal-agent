@@ -75,6 +75,8 @@ export interface HYMessage {
   conversationId: string
   /** 从1起 */
   seq: number
+  /** 所属轮 id = 该轮首条用户消息 id | 无轮为 null */
+  turnId: string | null
   /** LangChain的序列化外壳 { lc, type, id } */
   sourceData: Record<string, unknown>
   /** 库里是json 原样读出来 */
@@ -88,4 +90,28 @@ export interface HYMessage {
   expand: HYEMessageExpand
   /** Unix毫秒 */
   createdAt: number
+}
+
+/** ====================  hy_turn 轮表  ==================== */
+
+/** 一轮 | 一次用户发起到这轮结束 一轮一行 */
+export interface HYTun {
+  /** 轮 id = 该轮首条用户消息 id（不另生成） */
+  id: string
+  /** 所属对话 */
+  conversationId: string
+  /** 会话内第几轮 从1起 */
+  seq: number
+  /** running 进行中 / done 正常答完 / aborted 被打断 */
+  status: 'running' | 'done' | 'aborted'
+  /** 这轮从第几条消息开始（hy_message.seq） */
+  startSeq: number
+  /** 到第几条结束 | 跑着时为 null */
+  endSeq: number | null
+  /** 用量/耗时 JSON | 第四步才填 现在一般空对象 */
+  usage: Record<string, unknown>
+  /** Unix毫秒 */
+  createdAt: number
+  /** Unix毫秒 */
+  updatedAt: number
 }

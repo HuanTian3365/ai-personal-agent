@@ -1,4 +1,11 @@
-import { DDL_CONVERSATION, DDL_GROUP, DDL_MESSAGE, DDL_META, DDL_WORKSPACE } from '@shared/table'
+import {
+  DDL_CONVERSATION,
+  DDL_GROUP,
+  DDL_MESSAGE,
+  DDL_META,
+  DDL_TURN,
+  DDL_WORKSPACE
+} from '@shared/table'
 
 /**
  * 当前DDL版本
@@ -13,8 +20,11 @@ import { DDL_CONVERSATION, DDL_GROUP, DDL_MESSAGE, DDL_META, DDL_WORKSPACE } fro
  *
  * v9 升版本的原因: 放宽 hy_group 的 CHECK | 普通分组的 path 允许为空
  * SQLite 改不了约束 只能重建表 | migrate 的现有重建就是删表重来
+ *
+ * v10 升版本的原因: 新增 hy_turn 表 + hy_message 加 turn_id 列 | 轮落库
+ * 伴随旧数据清空（计划 03），交给 migrate 删表重建，不做补列迁移
  */
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 
 /**
  * 索引
@@ -32,6 +42,7 @@ CREATE INDEX IF NOT EXISTS ix_conversation_recent ON hy_conversation (group_id, 
 CREATE INDEX IF NOT EXISTS ix_conversation_workspace ON hy_conversation (workspace_id, updated_at DESC); -- 按工作区取对话
 
 CREATE INDEX IF NOT EXISTS ix_message_recent ON hy_message (conversation_id, created_at DESC); -- 每个对话取最后一条消息的时间（侧栏展示用）
+CREATE INDEX IF NOT EXISTS ix_message_turn ON hy_message (conversation_id, turn_id); -- 按轮取消息
 `
 
 /**
@@ -46,5 +57,6 @@ ${DDL_WORKSPACE}
 ${DDL_GROUP}
 ${DDL_CONVERSATION}
 ${DDL_MESSAGE}
+${DDL_TURN}
 ${INDEXES}
 `

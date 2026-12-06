@@ -314,6 +314,31 @@ export interface MessageExistsReq {
 export type MessageExistsRes = Result<boolean>
 export type MessageExistsFun = (request: MessageExistsReq) => MessageExistsRes
 
+/** ====================  turn  ==================== */
+
+// ========== 开一轮 | 只在 main 驱动内部用 没开IPC通道
+/** 轮 id = 本轮用户消息 id | seq 与 start_seq 由实现内部算 */
+export interface TurnOpenReq {
+  /** 轮 id = 本轮用户消息 id（= 该轮首条用户消息 id） */
+  id: string
+  /** 所属对话 */
+  conversationId: string
+}
+export type TurnOpenRes = Result
+export type TurnOpenFun = (request: TurnOpenReq) => TurnOpenRes
+
+// ========== 关一轮 | 只在 main 驱动内部用 没开IPC通道
+export interface TurnCloseReq {
+  /** 轮 id */
+  id: string
+  /** 所属对话 */
+  conversationId: string
+  /** 结局：正常答完 / 被打断 */
+  status: 'done' | 'aborted'
+}
+export type TurnCloseRes = Result
+export type TurnCloseFun = (request: TurnCloseReq) => TurnCloseRes
+
 /** ====================  expand  ==================== */
 
 // ========== 选择目录

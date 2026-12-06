@@ -9,6 +9,7 @@ import { sendMessage, setInsertSource } from '@core/export'
 import type { AgentEvent } from '@shared/types/agentEvent'
 import type { MessageEventSend } from '@shared/types/message'
 import type { SendMode, SendOutcome } from '@shared/types/ipcContract'
+import { getRepository } from '../database'
 import { broadcast } from '../ipc/broadcast'
 import {
   claimInserts,
@@ -83,6 +84,10 @@ export function submitMessage(props: {
  */
 async function drive(conversationId: string, controller: AbortController): Promise<void> {
   const emit = (event: AgentEvent): void => {
+    // 一轮结局以 core 的 turn-end 为权威（不靠 signal.aborted 反推，避免「跑完但 signal 也已 abort」的竞态）
+    if (event.type === 'turn-end') {
+      getRepository().turnClose({ id: event.turnId, conversationId, status: event.status })
+    }
     broadcast(recordEvent(event))
   }
   try {
@@ -93,6 +98,8 @@ async function drive(conversationId: string, controller: AbortController): Promi
       // 通知界面:排队列表更新(被取走一条)
       emitQueue(conversationId, listQueue(conversationId))
       beginTurn(conversationId, next.id)
+      // 开轮落库 | 轮 id = 本轮用户消息 id；seq / start_seq 由实现算
+      getRepository().turnOpen({ id: next.id, conversationId })
 
       // 把"去哪取插队消息"的三个回调注册给 core，core 在每次调模型前自己去取
       const unregister = setInsertSource(conversationId, {

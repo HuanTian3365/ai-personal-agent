@@ -245,11 +245,13 @@ export function createConversationMethods(database: Database): ConversationMetho
 
           const messages = database
             .prepare(
-              `SELECT seq, source_data, message, metadata, expand, created_at
+              `SELECT id, seq, turn_id, source_data, message, metadata, expand, created_at
                  FROM hy_message WHERE conversation_id = ? ORDER BY seq`
             )
             .all(request.id) as {
+            id: string
             seq: number
+            turn_id: string | null
             source_data: string
             message: string
             metadata: string
@@ -257,20 +259,62 @@ export function createConversationMethods(database: Database): ConversationMetho
             created_at: number
           }[]
 
+          // 旧消息 id -> 新消息 id
+          // 轮 id 原本就是「该轮首条用户消息 id」，消息换了新 id，轮 id 也得跟着换
+          const idMap = new Map<string, string>()
           const insert = database.prepare(
-            `INSERT INTO hy_message(id, conversation_id, seq, source_data, message, metadata, expand, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO hy_message(id, conversation_id, seq, turn_id, source_data, message, metadata, expand, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           for (const row of messages) {
+            const newId = randomUUID()
+            idMap.set(row.id, newId)
             insert.run(
-              randomUUID(),
+              newId,
               id,
               row.seq,
+              row.turn_id === null ? null : (idMap.get(row.turn_id) ?? row.turn_id),
               row.source_data,
               row.message,
               row.metadata,
               row.expand,
               row.created_at
+            )
+          }
+
+          // 复制轮表 | 轮 id 重映射成「新首条用户消息 id」，与上面消息的 turn_id 对齐
+          const turns = database
+            .prepare(
+              `SELECT id, seq, status, start_seq, end_seq, usage, created_at, updated_at
+                 FROM hy_turn WHERE conversation_id = ? ORDER BY seq`
+            )
+            .all(request.id) as {
+            id: string
+            seq: number
+            status: string
+            start_seq: number
+            end_seq: number | null
+            usage: string
+            created_at: number
+            updated_at: number
+          }[]
+          const insertTurn = database.prepare(
+            `INSERT INTO hy_turn(id, conversation_id, seq, status, start_seq, end_seq, usage, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          for (const turn of turns) {
+            const newTurnId = idMap.get(turn.id)
+            if (newTurnId === undefined) continue
+            insertTurn.run(
+              newTurnId,
+              id,
+              turn.seq,
+              turn.status,
+              turn.start_seq,
+              turn.end_seq,
+              turn.usage,
+              turn.created_at,
+              turn.updated_at
             )
           }
         })

@@ -17,6 +17,8 @@ import type {
   GroupRenameFun,
   GroupReorderFun,
   MessageExistsFun,
+  TurnCloseFun,
+  TurnOpenFun,
   WorkspaceListFun,
   WorkspaceUpdateViewFun
 } from '@shared/types/ipcContract'
@@ -74,4 +76,9 @@ export interface DatabaseRepository {
   /** ====================  消息  ==================== */
   /** 这条消息是否已经落库 | 队列判重用(发过的排队项按 id 认回) */
   messageExists: MessageExistsFun
+  /** ====================  轮  ==================== */
+  /** 开一轮 | main 驱动每轮开始调 */
+  turnOpen: TurnOpenFun
+  /** 关一轮 | main 收到 turn-end 时调 */
+  turnClose: TurnCloseFun
 }
