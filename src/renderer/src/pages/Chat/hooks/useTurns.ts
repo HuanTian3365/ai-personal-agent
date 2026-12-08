@@ -1,4 +1,5 @@
 import { agentApi, conversationApi } from '@renderer/lib/ipc'
+import { useMcpBridge } from '@renderer/mcp/bridge'
 import { useEffect, useRef, useState } from 'react'
 import type { TurnMessageBlock, TMReasoning, TurnMessage } from '@shared/types/message'
 import type { MessageEventSend } from '@shared/types/message'
@@ -63,6 +64,9 @@ export function useTurns(
   const [error, setError] = useState<string | null>(null)
   /** 排队区内容 */
   const [queue, setQueue] = useState<HYEQueueItem[]>([])
+
+  /** 测试桥(MCP) | 业务逻辑全在 mcp/bridge，这里只给状态、让它在实时回调里派发 */
+  const mcpBridge = useMcpBridge({ conversationId, isReplying, isSending, queue, conversation })
 
   /** 当前对话ID */
   const currentIdRef = useRef(conversationId)
@@ -206,6 +210,8 @@ export function useTurns(
       if (event.conversationId !== conversationId) return
       // 快照已经包含的事件直接丢,否则内容会重复追加
       if (seq <= snapSeqRef.current) return
+      // 测试桥(MCP) | 实时事件原样透传，重放路径不走这里
+      mcpBridge.dispatch(seq, event)
       // 历史还没拉回来,先攒着,等重放完再补
       if (!readyRef.current) {
         pendingRef.current.push({ seq, event })
@@ -223,7 +229,7 @@ export function useTurns(
       if (event.type === 'queue') applyQueue(event.queue)
     })
     return off
-  }, [conversationId])
+  }, [conversationId, mcpBridge])
 
   /** 发送消息 | 受理即返回 整轮跑完靠事件推 */
   async function send(message: MessageEventSend, mode: SendMode = 'queue'): Promise<boolean> {
