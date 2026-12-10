@@ -11,6 +11,7 @@ import type { TMTips } from '@shared/types/message'
 import { MonitorCog } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   context: TMTips
@@ -20,7 +21,7 @@ export default function MessageBlockTips({ context }: Props): React.JSX.Element 
   return (
     <Trace>
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageTipsToggle.name}>
           <TraceLine>
             <TraceIcon>
               <MonitorCog />

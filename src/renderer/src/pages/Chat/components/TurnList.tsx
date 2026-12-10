@@ -3,6 +3,7 @@ import TurnItem from './TurnItem'
 import { useTurnScroll } from '../hooks/useTurnScroll'
 import { ArrowDownIcon } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 interface Props {
   turns: TurnMessage[]
@@ -22,10 +23,16 @@ export default function TurnList({ turns, follow = false, children }: Props): Re
       ref={viewportRef}
       onScroll={handleScroll}
       className="scrollbar-subtle h-full overflow-y-auto overscroll-contain pt-4"
+      data-role={UI_ROLES.turnList}
     >
       <div ref={contentRef} className="flex min-h-full flex-col gap-3 px-10">
         {turns.map((turn, index) => (
-          <div key={turn.id} className="min-w-0 shrink-0">
+          <div
+            key={turn.id}
+            className="min-w-0 shrink-0"
+            data-role={UI_ROLES.turnRow}
+            data-hy-turn-id={turn.id}
+          >
             <TurnItem turn={turn} isLast={index === turns.length - 1} />
           </div>
         ))}
@@ -53,6 +60,7 @@ function ScrollToBottomButton({
       variant="secondary"
       size="icon-sm"
       aria-label="回到底部"
+      data-action={UI_ACTIONS.chatScrollBottom.name}
       tabIndex={visible ? 0 : -1}
       onClick={onClick}
       className={[

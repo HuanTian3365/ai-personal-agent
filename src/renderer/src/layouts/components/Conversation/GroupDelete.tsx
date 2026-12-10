@@ -8,6 +8,7 @@ import {
 } from '@renderer/components/ui/dialog'
 import type { GroupDeleteFun, ToAsync } from '@shared/types/ipcContract'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 /** 删除分组：只移除分组这一层 组内会话落到未分组 文件夹与消息都不动 */
 interface Props {
@@ -48,7 +49,7 @@ export default function GroupDelete({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent data-role={UI_ROLES.dialogPanel}>
         <DialogHeader>
           <DialogTitle>删除分组</DialogTitle>
         </DialogHeader>
@@ -57,10 +58,19 @@ export default function GroupDelete({
         </p>
         {error !== '' && <p className="text-destructive text-xs">{error}</p>}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+          <Button
+            variant="ghost"
+            data-action={UI_ACTIONS.dialogCancel.name}
+            onClick={() => handleOpenChange(false)}
+          >
             取消
           </Button>
-          <Button variant="destructive" disabled={submitting} onClick={() => void handleSubmit()}>
+          <Button
+            variant="destructive"
+            disabled={submitting}
+            data-action={UI_ACTIONS.groupDeleteSubmit.name}
+            onClick={() => void handleSubmit()}
+          >
             删除
           </Button>
         </DialogFooter>

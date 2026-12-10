@@ -7,6 +7,7 @@ import Workspace from './Conversation/Workspace'
 import { useConversationList } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
 import CreateGroupDialog from './Conversation/GroupCreate'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 export default function Sidebar(): React.JSX.Element {
   const {
@@ -63,7 +64,7 @@ export default function Sidebar(): React.JSX.Element {
         }}
       />
       <SidebarFooter />
-      <SidebarRail />
+      <SidebarRail data-action={UI_ACTIONS.sidebarToggle.name} />
     </SidebarShell>
   )
 }

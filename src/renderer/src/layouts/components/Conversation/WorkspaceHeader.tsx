@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator
 } from '@renderer/components/ui/dropdown-menu'
 import type { HYEWorkspaceSetting } from '@shared/types/hyExpand'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 /** 第一层工作区的区块头: 显示工作区名 右侧「+」新建分组、齿轮位改视图偏好 */
 interface Props {
@@ -38,6 +39,8 @@ export default function WorkspaceHeader({
             size={'lg'}
             variant="link"
             className={'p-0'}
+            aria-label="新建分组"
+            data-action={UI_ACTIONS.groupCreate.name}
             onClick={() => {
               onAddGroup()
             }}
@@ -46,6 +49,7 @@ export default function WorkspaceHeader({
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
+              data-action={UI_ACTIONS.workspaceMenuOpen.name}
               render={<Button variant="ghost" size="icon-xs" aria-label="视图设置" />}
             >
               <MoreHorizontal />
@@ -60,8 +64,20 @@ export default function WorkspaceHeader({
                     onUpdateView({ sortMode: value })
                   }}
                 >
-                  <DropdownMenuRadioItem value="manual">手动排序</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="recent">最近更新</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    value="manual"
+                    data-action={UI_ACTIONS.workspaceSortSelect.name}
+                    data-hy-sort-mode="manual"
+                  >
+                    手动排序
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    value="recent"
+                    data-action={UI_ACTIONS.workspaceSortSelect.name}
+                    data-hy-sort-mode="recent"
+                  >
+                    最近更新
+                  </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -74,9 +90,27 @@ export default function WorkspaceHeader({
                     onUpdateView({ archiveFilter: value })
                   }}
                 >
-                  <DropdownMenuRadioItem value="hide">隐藏已归档</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="all">全部会话</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="only">只显示已归档</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    value="hide"
+                    data-action={UI_ACTIONS.workspaceArchiveSelect.name}
+                    data-hy-archive-filter="hide"
+                  >
+                    隐藏已归档
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    value="all"
+                    data-action={UI_ACTIONS.workspaceArchiveSelect.name}
+                    data-hy-archive-filter="all"
+                  >
+                    全部会话
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    value="only"
+                    data-action={UI_ACTIONS.workspaceArchiveSelect.name}
+                    data-hy-archive-filter="only"
+                  >
+                    只显示已归档
+                  </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuGroup>
             </DropdownMenuContent>

@@ -10,6 +10,7 @@ import WorkspaceGroupList from './WorkspaceGroupList'
 import WorkspaceHeader from './WorkspaceHeader'
 import { CircleX, Loader } from 'lucide-react'
 import { toast } from 'sonner'
+import { UI_ROLES } from '@renderer/constants/uiMark'
 import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 import type { HYWorkspace } from '@shared/types/hyEntity'
 import type {
@@ -72,7 +73,7 @@ export default function Workspace({
   onWorkspaceUpdateView
 }: Props): React.JSX.Element {
   return (
-    <SidebarContent>
+    <SidebarContent data-role={UI_ROLES.workspaceList}>
       {/* 加载状态 */}
       {isLoading && (
         <div className="px-2">
@@ -95,7 +96,12 @@ export default function Workspace({
       )}
       {/* 会话列表：第一层工作区 */}
       {sections.map((section) => (
-        <SidebarGroup className="py-0" key={section.workspace.id}>
+        <SidebarGroup
+          className="py-0"
+          key={section.workspace.id}
+          data-role={UI_ROLES.workspacePanel}
+          data-hy-workspace-id={section.workspace.id}
+        >
           <WorkspaceHeader
             title={section.workspace.title}
             setting={section.workspace.setting}
@@ -108,7 +114,7 @@ export default function Workspace({
             }}
           />
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu data-role={UI_ROLES.groupList}>
               {section.groups.length === 0 && (
                 <SidebarMenuItem>
                   <span className="block px-2 py-1 text-xs text-muted-foreground">暂无分组</span>

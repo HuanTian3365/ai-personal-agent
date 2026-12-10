@@ -8,6 +8,7 @@ import { Plus } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router'
 import iconUrl from '@renderer/assets/icon.png'
 import { draftPath } from '@renderer/lib/draft'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   isLoading: boolean
@@ -28,7 +29,11 @@ export default function SidebarHeader({ isLoading, defaultGroupKey }: Props): Re
       <SidebarMenu>
         {/* Logo */}
         <SidebarMenuItem>
-          <SidebarMenuButton size="lg" render={<NavLink to="/setting" end />}>
+          <SidebarMenuButton
+            size="lg"
+            data-action={UI_ACTIONS.settingsOpen.name}
+            render={<NavLink to="/setting" end />}
+          >
             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
               <img className="size-full rounded-lg object-cover" src={iconUrl} alt="幻雨" />
             </div>
@@ -43,6 +48,7 @@ export default function SidebarHeader({ isLoading, defaultGroupKey }: Props): Re
           <SidebarMenuButton
             disabled={isLoading}
             className="bg-[#aaaaaa33] mt-4"
+            data-action={UI_ACTIONS.conversationCreate.name}
             onClick={handleCreate}
           >
             <div className="w-full flex justify-center items-center gap-2">

@@ -12,6 +12,7 @@ import {
 import type { TMReasoning } from '@shared/types/message'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   context: TMReasoning
@@ -32,7 +33,7 @@ export default function MessageBlockReasoning({ context }: Props): React.JSX.Ele
   return (
     <Trace className="w-full overflow-hidden">
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageReasoningToggle.name}>
           <TraceLine status={getStatus()}>
             <TraceIcon>
               <BrainIcon />

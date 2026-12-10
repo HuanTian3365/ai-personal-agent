@@ -6,6 +6,7 @@ import { CopyIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { formatClock } from '@renderer/utils/format'
 import { copyText } from '@renderer/lib/copy'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   context: TMUser
@@ -29,7 +30,8 @@ export default function MessageBlockUser({ context, isLast }: Props): React.JSX.
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Copy"
+            aria-label="复制"
+            data-action={UI_ACTIONS.messageCopy.name}
             onClick={() => {
               copyText(context.content || '')
             }}

@@ -10,6 +10,7 @@ import {
 import { FieldSet, FieldGroup, Field, FieldLabel, FieldError } from '@renderer/components/ui/field'
 import type { GroupRenameFun, ToAsync } from '@shared/types/ipcContract'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 /** 重命名分组：名称必填 失败原因回显在输入框下 */
 interface Props {
@@ -60,7 +61,7 @@ export default function GroupRename({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent data-role={UI_ROLES.dialogPanel}>
         <DialogHeader>
           <DialogTitle>重命名分组</DialogTitle>
         </DialogHeader>
@@ -76,10 +77,18 @@ export default function GroupRename({
           </FieldGroup>
         </FieldSet>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+          <Button
+            variant="ghost"
+            data-action={UI_ACTIONS.dialogCancel.name}
+            onClick={() => handleOpenChange(false)}
+          >
             取消
           </Button>
-          <Button disabled={!canSubmit || submitting} onClick={() => void handleSubmit()}>
+          <Button
+            disabled={!canSubmit || submitting}
+            data-action={UI_ACTIONS.groupRenameSubmit.name}
+            onClick={() => void handleSubmit()}
+          >
             确定
           </Button>
         </DialogFooter>

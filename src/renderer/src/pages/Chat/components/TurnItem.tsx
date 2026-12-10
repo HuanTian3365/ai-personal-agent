@@ -8,6 +8,7 @@ import MessageBlockUnknown from './MessageBlockUnknown'
 import MessageBlockError from './MessageBlockError'
 import MessageBlockTips from './MessageBlockTips'
 import TurnStatus from './TurnStatus'
+import { UI_ROLES } from '@renderer/constants/uiMark'
 
 interface Props {
   turn: TurnMessage
@@ -28,7 +29,7 @@ function TurnItem({ turn, isLast }: Props): React.JSX.Element {
       {/* 状态条 + 本轮回复内容 */}
       <TurnStatus turn={turn} isLast={isLast}>
         {turn.items.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" data-role={UI_ROLES.messageList}>
             {turn.items.map((block) => (
               <TurnBlock block={block} turnStatus={turn.status} isLast={isLast} key={block.id} />
             ))}

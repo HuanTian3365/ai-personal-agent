@@ -15,6 +15,7 @@ import {
 } from '@renderer/components/ui/dropdown-menu'
 import { relativeTime } from '@renderer/lib/relative-time'
 import { copyText } from '@renderer/lib/copy'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import type { HYConversation } from '@shared/types/hyEntity'
 
 /**
@@ -95,6 +96,9 @@ export default function Item({
     <SidebarMenuSubItem
       ref={setNodeRef}
       className="pr-0"
+      data-role={UI_ROLES.conversationRow}
+      data-hy-conversation-id={conversation.id}
+      data-hy-archived={conversation.archivedFlag ? 'true' : 'false'}
       data-menu-open={menuOpen ? 'true' : undefined}
       style={{
         // 另一段的行：dnd-kit 照样会算出位移，但不采用 —— 拖动时它应该纹丝不动
@@ -108,6 +112,8 @@ export default function Item({
       <SidebarMenuSubButton
         className="relative pr-20 [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"
         title={conversation.title}
+        aria-label={conversation.title}
+        data-action={UI_ACTIONS.conversationOpen.name}
         onPointerEnter={refreshNow}
         render={<NavLink to={'/chat/' + conversation.id} end />}
       >
@@ -147,12 +153,14 @@ export default function Item({
       <div className="pointer-events-none invisible absolute inset-y-0 right-1 flex -translate-x-px items-center gap-0.5 group-hover/menu-sub-item:pointer-events-auto group-hover/menu-sub-item:visible group-has-focus-visible/menu-sub-item:pointer-events-auto group-has-focus-visible/menu-sub-item:visible group-data-[menu-open]/menu-sub-item:pointer-events-auto group-data-[menu-open]/menu-sub-item:visible">
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
+            data-action={UI_ACTIONS.conversationMenuOpen.name}
             render={<Button variant="ghost" size="icon-xs" aria-label="更多" onClick={holdClick} />}
           >
             <MoreHorizontal />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-36">
             <DropdownMenuItem
+              data-action={UI_ACTIONS.conversationRename.name}
               onClick={() => {
                 if (onRename === undefined) notReady('重命名')
                 else onRename(conversation.id)
@@ -162,6 +170,7 @@ export default function Item({
               重命名
             </DropdownMenuItem>
             <DropdownMenuItem
+              data-action={UI_ACTIONS.conversationFork.name}
               onClick={() => {
                 if (onFork === undefined) notReady('分叉')
                 else onFork(conversation.id)
@@ -170,7 +179,10 @@ export default function Item({
               <GitFork />
               分叉
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void copySessionId()}>
+            <DropdownMenuItem
+              data-action={UI_ACTIONS.conversationCopyId.name}
+              onClick={() => void copySessionId()}
+            >
               <Copy />
               复制会话 ID
             </DropdownMenuItem>
@@ -182,6 +194,8 @@ export default function Item({
           variant="ghost"
           size="icon-xs"
           aria-label={conversation.archivedFlag ? '取消归档' : '归档'}
+          data-action={UI_ACTIONS.conversationArchive.name}
+          data-hy-archived={conversation.archivedFlag ? 'true' : 'false'}
           onClick={(event) => {
             holdClick(event)
             const next = !conversation.archivedFlag
@@ -198,6 +212,8 @@ export default function Item({
             variant="ghost"
             size="icon-xs"
             aria-label={isPinned ? '取消置顶' : '置顶'}
+            data-action={UI_ACTIONS.conversationPin.name}
+            data-hy-pinned={isPinned ? 'true' : 'false'}
             onClick={(event) => {
               holdClick(event)
               if (onPin === undefined) notReady(isPinned ? '取消置顶' : '置顶')

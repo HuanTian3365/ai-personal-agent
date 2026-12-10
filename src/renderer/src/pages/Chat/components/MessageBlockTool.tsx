@@ -11,6 +11,7 @@ import {
 } from '@renderer/components/ui/trace'
 import { TOOL_INTENT_KEY } from '@shared/types/constant'
 import type { TMTool, TurnMessage } from '@shared/types/message'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   context: TMTool
@@ -45,7 +46,7 @@ export default function MessageBlockTool({ context, turnStatus }: Props): React.
   return (
     <Trace>
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageToolToggle.name}>
           <TraceLine status={getStatus()}>
             <TraceIcon>
               <TerminalIcon />

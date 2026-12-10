@@ -17,6 +17,7 @@ import {
   XIcon
 } from 'lucide-react'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 interface Props {
   /** 排队内容 | 真相在 main 这里只负责画 */
@@ -53,7 +54,7 @@ export default function InputQueue({
     const first = rows[0]
     if (rows.length === 1 && first !== undefined) {
       return (
-        <Card className="mx-2 px-4 py-1 rounded-b-none">
+        <Card className="mx-2 px-4 py-1 rounded-b-none" data-role={UI_ROLES.queueList}>
           <QueueRow
             item={first}
             onSave={(text) => onEdit(first.id, text)}
@@ -65,9 +66,12 @@ export default function InputQueue({
     }
 
     return (
-      <Card className="mx-2 p-0 rounded-b-none">
+      <Card className="mx-2 p-0 rounded-b-none" data-role={UI_ROLES.queueList}>
         <Collapsible>
-          <CollapsibleTrigger className="group/collapsible w-full px-4 py-1">
+          <CollapsibleTrigger
+            className="group/collapsible w-full px-4 py-1"
+            data-action={UI_ACTIONS.queueToggle.name}
+          >
             <div className="flex flex-row items-center gap-2">
               <MessageSquareShare size={16} />
               {rows.length} 条消息排队
@@ -130,7 +134,11 @@ function QueueRow({
   }
 
   return (
-    <div className="flex flex-row items-center justify-between  px-2">
+    <div
+      className="flex flex-row items-center justify-between  px-2"
+      data-role={UI_ROLES.queueRow}
+      data-hy-queue-id={item.id}
+    >
       <div className="flex-1 w-full flex">
         {editing ? (
           <Input
@@ -157,22 +165,53 @@ function QueueRow({
       <div className="flex flex-row gap-2 py-1">
         {editing ? (
           <>
-            <Button size="icon-sm" variant="link" disabled={draft.trim() === ''} onClick={saveEdit}>
+            <Button
+              size="icon-sm"
+              variant="link"
+              disabled={draft.trim() === ''}
+              aria-label="保存"
+              data-action={UI_ACTIONS.queueItemSave.name}
+              onClick={saveEdit}
+            >
               <CheckIcon />
             </Button>
-            <Button size="icon-sm" variant="link" onClick={cancelEdit}>
+            <Button
+              size="icon-sm"
+              variant="link"
+              aria-label="取消编辑"
+              data-action={UI_ACTIONS.queueItemCancel.name}
+              onClick={cancelEdit}
+            >
               <XIcon />
             </Button>
           </>
         ) : (
           <>
-            <Button size="icon-sm" variant="link" onClick={startEdit} aria-label="改文案">
+            <Button
+              size="icon-sm"
+              variant="link"
+              onClick={startEdit}
+              aria-label="改文案"
+              data-action={UI_ACTIONS.queueItemEdit.name}
+            >
               <SquarePen />
             </Button>
-            <Button size="icon-sm" variant="link" onClick={onRemove} aria-label="删除">
+            <Button
+              size="icon-sm"
+              variant="link"
+              onClick={onRemove}
+              aria-label="删除"
+              data-action={UI_ACTIONS.queueItemRemove.name}
+            >
               <Trash />
             </Button>
-            <Button size="icon-sm" variant="link" onClick={onInsert} aria-label="插队">
+            <Button
+              size="icon-sm"
+              variant="link"
+              onClick={onInsert}
+              aria-label="插队"
+              data-action={UI_ACTIONS.queueItemInsert.name}
+            >
               <Send />
             </Button>
           </>

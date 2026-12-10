@@ -17,6 +17,7 @@ import {
 import type { MessageEventSend } from '@shared/types/message'
 import { ChevronDownIcon, ArrowUpIcon, Square } from 'lucide-react'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 interface Props {
   /** 生成状态 true:她正在回复 false:等待输入 */
   isSending: boolean
@@ -73,11 +74,12 @@ export default function InputBox({
 
   return (
     <div>
-      <InputGroup>
+      <InputGroup data-role={UI_ROLES.composerPanel}>
         {/* 输入框 */}
         <InputGroupTextarea
           value={text}
           disabled={disabled}
+          aria-label="输入消息"
           onChange={(e) => {
             setText(e.target.value)
           }}
@@ -99,7 +101,10 @@ export default function InputBox({
           TODO: 先占位,后期实现
           */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<InputGroupButton size="sm" />}>
+            <DropdownMenuTrigger
+              data-action={UI_ACTIONS.composerModelOpen.name}
+              render={<InputGroupButton size="sm" />}
+            >
               GPT-5
               <ChevronDownIcon />
             </DropdownMenuTrigger>
@@ -107,10 +112,20 @@ export default function InputBox({
               <DropdownMenuRadioGroup>
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>OpenAI</DropdownMenuLabel>
-                  <DropdownMenuRadioItem value="gpt-5" closeOnClick>
+                  <DropdownMenuRadioItem
+                    value="gpt-5"
+                    data-action={UI_ACTIONS.composerModelSelect.name}
+                    data-hy-model="gpt-5"
+                    closeOnClick
+                  >
                     GPT-5
                   </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="gpt-5-mini" closeOnClick>
+                  <DropdownMenuRadioItem
+                    value="gpt-5-mini"
+                    data-action={UI_ACTIONS.composerModelSelect.name}
+                    data-hy-model="gpt-5-mini"
+                    closeOnClick
+                  >
                     GPT-5 mini
                   </DropdownMenuRadioItem>
                 </DropdownMenuGroup>
@@ -121,19 +136,37 @@ export default function InputBox({
           TODO: 先占位,后期实现
           */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<InputGroupButton size="sm" />}>
+            <DropdownMenuTrigger
+              data-action={UI_ACTIONS.composerReasoningOpen.name}
+              render={<InputGroupButton size="sm" />}
+            >
               Medium
               <ChevronDownIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuRadioGroup>
-                <DropdownMenuRadioItem value="low" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="low"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="low"
+                  closeOnClick
+                >
                   Low
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="medium" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="medium"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="medium"
+                  closeOnClick
+                >
                   Medium
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="high" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="high"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="high"
+                  closeOnClick
+                >
                   High
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -141,6 +174,9 @@ export default function InputBox({
           </DropdownMenu>
           <Button
             disabled={disabled || (!hasInput && !isSending)}
+            data-action={UI_ACTIONS.composerSubmit.name}
+            data-mode={isSending ? (hasInput ? 'queue' : 'stop') : 'send'}
+            aria-label={isSending ? (hasInput ? '排队' : '停止') : '发送'}
             onClick={() => void handleAction()}
             type="submit"
             size="icon"

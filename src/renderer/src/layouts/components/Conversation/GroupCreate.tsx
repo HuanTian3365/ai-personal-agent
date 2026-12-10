@@ -13,6 +13,7 @@ import type { GroupCreateFun } from '@shared/types/ipcContract'
 import type { ToAsync } from '@shared/types/ipcContract'
 import { toast } from 'sonner'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 /** 新建分组：文件夹可选、名称必填 */
 interface Props {
@@ -74,7 +75,7 @@ export default function CreateGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent data-role={UI_ROLES.dialogPanel}>
         <DialogHeader>
           <DialogTitle>{`在"${workspaceTitle}"下新建分组`}</DialogTitle>
         </DialogHeader>
@@ -84,7 +85,9 @@ export default function CreateGroupDialog({
               <FieldLabel htmlFor="path">分组路径</FieldLabel>
               <div className="flex flex-row gap-2">
                 <Input id="path" value={path} onChange={(e) => setPath(e.target.value)} />
-                <Button onClick={handlePick}>选择</Button>
+                <Button data-action={UI_ACTIONS.groupFolderPick.name} onClick={handlePick}>
+                  选择
+                </Button>
               </div>
             </Field>
             <Field>
@@ -94,10 +97,18 @@ export default function CreateGroupDialog({
           </FieldGroup>
         </FieldSet>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+          <Button
+            variant="ghost"
+            data-action={UI_ACTIONS.dialogCancel.name}
+            onClick={() => handleOpenChange(false)}
+          >
             取消
           </Button>
-          <Button disabled={!canSubmit} onClick={() => void handleSubmit()}>
+          <Button
+            disabled={!canSubmit}
+            data-action={UI_ACTIONS.groupCreateSubmit.name}
+            onClick={() => void handleSubmit()}
+          >
             {submitting ? '创建中…' : '创建'}
           </Button>
         </DialogFooter>

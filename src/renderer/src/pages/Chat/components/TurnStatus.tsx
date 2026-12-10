@@ -8,6 +8,7 @@ import { MessageFooter } from '@renderer/components/ui/message'
 import { copyText } from '@renderer/lib/copy'
 import { Button } from '@renderer/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@renderer/components/ui/hover-card'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   turn: TurnMessage
@@ -77,7 +78,8 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy"
+              aria-label="复制"
+              data-action={UI_ACTIONS.messageCopy.name}
               onClick={() => {
                 copyText(getCopyContent())
               }}
@@ -88,7 +90,7 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
           {/* 用量展示 */}
           <div>
             <HoverCard>
-              <HoverCardTrigger>
+              <HoverCardTrigger data-action={UI_ACTIONS.turnUsageOpen.name} aria-label="查看用量">
                 <div className="flex flex-row items-center gap-1">
                   <Database size={16} />
                   用量{formatTokenCount(turn.usage.totalTokens, true)}

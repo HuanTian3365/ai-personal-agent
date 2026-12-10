@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { SidebarMenuSubButton, SidebarMenuSubItem } from '@renderer/components/ui/sidebar'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 
 interface Props {
   /** 草稿会话 id | 库里还没有这一行 */
@@ -19,10 +20,12 @@ interface Props {
  */
 export default function DraftItem({ id, groupKey }: Props): React.JSX.Element {
   return (
-    <SidebarMenuSubItem className="pr-0">
+    <SidebarMenuSubItem className="pr-0" data-role={UI_ROLES.conversationRow} data-hy-draft-id={id}>
       <SidebarMenuSubButton
         className="[&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"
         title="新的对话"
+        aria-label="新的对话"
+        data-action={UI_ACTIONS.conversationOpen.name}
         render={<NavLink to={`/chat/${id}?groupKey=${encodeURIComponent(groupKey)}`} end />}
       >
         <span className="min-w-0 flex-1 truncate">新的对话</span>

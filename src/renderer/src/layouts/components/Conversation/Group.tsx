@@ -32,6 +32,7 @@ import { draftPath } from '@renderer/lib/draft'
 import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import { Fragment, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
@@ -273,6 +274,8 @@ export default function Group({
   return (
     <SidebarMenuItem
       ref={setNodeRef}
+      data-role={UI_ROLES.groupRow}
+      data-hy-group-id={group.key}
       // 拖动中浮到上层 否则后面的分组会盖住它
       style={{
         transform: CSS.Transform.toString(transform),
@@ -289,6 +292,7 @@ export default function Group({
             拖动只从这一行起手：listeners 挂整块会和行内对话的拖动抢指针 */}
         <CollapsibleTrigger
           {...listeners}
+          data-action={UI_ACTIONS.groupToggle.name}
           title={group.title}
           className={group.isDefault ? undefined : 'pr-14'}
           render={<SidebarMenuButton />}
@@ -309,7 +313,7 @@ export default function Group({
               onDragCancel={() => setConversationDragPinned(null)}
             >
               <SortableContext items={visibleIds} strategy={verticalListSortingStrategy}>
-                <SidebarMenuSub className="mr-0 pr-0">
+                <SidebarMenuSub className="mr-0 pr-0" data-role={UI_ROLES.conversationList}>
                   {visibleConversations.map((conversation, index) => (
                     <Fragment key={conversation.id}>
                       {/* 草稿占位：插在第一个非置顶行之前，不参与排序 */}
@@ -344,25 +348,40 @@ export default function Group({
         <div className="absolute top-1 right-1 flex items-center gap-0.5 group-data-[collapsible=icon]:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger
+              data-action={UI_ACTIONS.groupMenuOpen.name}
               render={<Button variant="ghost" size="icon-xs" aria-label="分组操作" />}
             >
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-40">
-              <DropdownMenuItem onClick={() => setRenameFlag(true)}>重命名</DropdownMenuItem>
+              <DropdownMenuItem
+                data-action={UI_ACTIONS.groupRename.name}
+                onClick={() => setRenameFlag(true)}
+              >
+                重命名
+              </DropdownMenuItem>
               {group.path != null && (
-                <DropdownMenuItem onClick={() => void openGroupFolder()}>
+                <DropdownMenuItem
+                  data-action={UI_ACTIONS.groupFolderReveal.name}
+                  onClick={() => void openGroupFolder()}
+                >
                   显示在文件夹
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setDeleteFlag(true)}>删除分组</DropdownMenuItem>
+              <DropdownMenuItem
+                data-action={UI_ACTIONS.groupDelete.name}
+                onClick={() => setDeleteFlag(true)}
+              >
+                删除分组
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
             variant="ghost"
             size="icon-xs"
             aria-label="新建对话"
+            data-action={UI_ACTIONS.conversationCreate.name}
             onClick={handleCreateConversation}
           >
             <Plus />
