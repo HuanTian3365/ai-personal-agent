@@ -1,4 +1,4 @@
-﻿import { HumanMessage } from '@langchain/core/messages'
+import { HumanMessage } from '@langchain/core/messages'
 import { getStore } from '@core/database'
 import { getBaseModel } from '@core/llm/model'
 import { parseContent } from '@core/message/parseStream'
@@ -19,7 +19,8 @@ const MAX_TITLE_LENGTH = 100
 export async function getConversationTitle(
   conversationId: string,
   message: HumanMessage,
-  emit: (title: string) => void
+  emit: (title: string) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   // 已经有标题就不动
   const current = getStore().conversationReadTitle({ id: conversationId })
@@ -37,7 +38,7 @@ export async function getConversationTitle(
       parseContent(message.content),
       '</user_message>'
     ].join('\n')
-    const res = await model.invoke([new HumanMessage(prompt)])
+    const res = await model.invoke([new HumanMessage(prompt)], { signal })
 
     const title = parseContent(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
     if (title.length === 0) return
