@@ -16,7 +16,7 @@
 import type { AgentEventEnvelope } from './agentEvent'
 import type { HYConversation, HYGroup, HYWorkspace } from './hyEntity'
 import type { HYEConversationExpand, HYEQueueItem, HYEWorkspaceSetting } from './hyExpand'
-import type { MessageEventSend, TurnMessage } from './message'
+import type { MessageEventSend, MessageUsage, TurnMessage } from './message'
 import type { Result } from './result'
 
 /**
@@ -335,6 +335,8 @@ export interface TurnCloseReq {
   conversationId: string
   /** 结局：正常答完 / 被打断 */
   status: 'done' | 'aborted'
+  /** 本轮用量 | turn-end 事件带出来的，有就写进 hy_turn.usage */
+  usage?: MessageUsage
 }
 export type TurnCloseRes = Result
 export type TurnCloseFun = (request: TurnCloseReq) => TurnCloseRes

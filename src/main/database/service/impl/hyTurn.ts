@@ -41,15 +41,18 @@ export function createTurnMethods(
         return { success: false, error: errorText('开一轮', err) }
       }
     },
-    /** 关一轮 | end_seq 取该会话最大消息 seq */
+    /** 关一轮 | end_seq 取该会话最大消息 seq；usage 有就存 */
     turnClose(request) {
       try {
         const endRow = database
           .prepare('SELECT COALESCE(MAX(seq), 0) AS n FROM hy_message WHERE conversation_id = ?')
           .get(request.conversationId) as { n: number }
+        const usageJson = request.usage === undefined ? '{}' : JSON.stringify(request.usage)
         const info = database
-          .prepare('UPDATE hy_turn SET status = ?, end_seq = ?, updated_at = ? WHERE id = ?')
-          .run(request.status, endRow.n, Date.now(), request.id)
+          .prepare(
+            'UPDATE hy_turn SET status = ?, end_seq = ?, usage = ?, updated_at = ? WHERE id = ?'
+          )
+          .run(request.status, endRow.n, usageJson, Date.now(), request.id)
         if (info.changes === 0) return { success: false, error: '轮不存在' }
         return { success: true, data: undefined }
       } catch (err) {

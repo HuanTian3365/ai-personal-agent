@@ -20,7 +20,7 @@ export interface InsertInput {
 /**
  * 一轮的插入来源 | main每轮开始注册 结束注销
  *
- * 三个回调都不碰队列本体: core只知道「取」「放回」「还有没有」 不知道队列长什么样
+ * 回调都不碰队列本体: core只知道「取」「放回」「还剩哪些」 不知道队列长什么样
  */
 export interface InsertSource {
   /** 取走这一刻待插入的消息 | 取走后不再参与续轮判断 */
@@ -29,8 +29,8 @@ export interface InsertSource {
   takeAll: () => InsertInput[]
   /** 本轮失败或中断 把刚取走的放回待领取 */
   release: () => void
-  /** 还有没有未领取的 | 条件边用它决定本轮要不要继续 */
-  hasUnclaimed: () => boolean
+  /** 还剩哪些没领取的 id | 节点写回 state.turn，条件边读 state 决定要不要继续 */
+  remaining: () => string[]
 }
 
 /**
@@ -49,7 +49,7 @@ export function setInsertSource(threadId: string, source: InsertSource): () => v
   }
 }
 
-/** 按thread_id取插入来源 | 节点与条件边共用 */
+/** 按thread_id取插入来源 | 节点用 */
 export function getInsertSource(threadId: string): InsertSource | undefined {
   return insertSources.get(threadId)
 }
@@ -72,7 +72,7 @@ export function threadIdOf(config: LangGraphRunnableConfig): string | null {
 export async function callModel(
   state: typeof ChatState.State,
   config: LangGraphRunnableConfig
-): Promise<{ messages: BaseMessage[] }> {
+): Promise<{ messages: BaseMessage[]; turn: { pendingInsertIds: string[] } }> {
   const model = await getModelWithTools()
   // 每一步开头先看有没有「插队」的消息 它们要成为这一步的输入
   // 已经生成到一半的那段文字不会被改写 插队只能等这个边界(和DSH的step边界是同一种语义)
@@ -97,5 +97,9 @@ export async function callModel(
   }
   // 插队消息跟着响应一起返回 reducer会把它们按顺序追加进messages
   // 这样它们是真的落在checkpoint里 重开对话照样看得到
-  return { messages: [...inserts, response] }
+  // turn: 把「这一步之后还剩哪些插队没领」写回 state，条件边据此决定要不要再跑一步
+  return {
+    messages: [...inserts, response],
+    turn: { pendingInsertIds: source?.remaining() ?? [] }
+  }
 }

@@ -1,5 +1,6 @@
 import type { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages'
 import { getChatGraph } from '@core/graph/chat'
+import { getCheckpointStore } from '@core/graph/checkpoint'
 import { addUsage } from '@core/utils/usage'
 import type { TurnMessageBlock, TMTool, TurnMessage } from '@shared/types/message'
 import { parseContent, parseReasoning } from './parseStream'
@@ -11,7 +12,9 @@ export async function getHistoryMessage(conversationId: string): Promise<TurnMes
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
   // 读取快照消息
   const messages = snapshot.values?.messages ?? []
-  return parseLangChainMessage(messages)
+  // 轮的状态以轮表为准（消息上的 aborted 标记降级为终止凭证，只在轮表缺这一行时兜底）
+  const turns = getCheckpointStore().listTurns(conversationId)
+  return parseLangChainMessage(messages, turns)
 }
 
 /**
@@ -22,7 +25,12 @@ export async function getHistoryMessage(conversationId: string): Promise<TurnMes
  *
  * 按顺序落在items里,工具结果不单独成块,按tool_call_id填回对应调用
  */
-function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
+function parseLangChainMessage(
+  messages: BaseMessage[],
+  turnRows: { id: string; status: string }[]
+): TurnMessage[] {
+  /** 轮表里每轮的状态 | 投影的 status 从这里取 */
+  const statusById = new Map(turnRows.map((row) => [row.id, row.status]))
   /** 所有轮消息 */
   const result: TurnMessage[] = []
   /** 获取当前轮(最新轮) */
@@ -70,10 +78,10 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           turn.usage = addUsage(turn.usage, ai.usage_metadata)
         }
 
-        // 会话是否被中断,中断的话视为此轮被中断
+        // 会话是否被中断 | 轮状态以轮表为准，轮表缺这一行时才用标记兜底
         const aborted = msg.HYEMessageCustom?.aborted === true
-        if (aborted) {
-          if (turn !== undefined) turn.status = 'aborted'
+        if (aborted && turn !== undefined && !statusById.has(turn.id)) {
+          turn.status = 'aborted'
         }
 
         if (text !== '') {
@@ -183,7 +191,8 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
         id: turnId ?? content.id,
         user: null,
         items: [],
-        status: 'done',
+        // 状态从轮表取；轮表缺这一行（老数据/防御）就按 done
+        status: statusById.get(turnId ?? '') === 'aborted' ? 'aborted' : 'done',
         usage: {
           inputTokens: 0,
           outputTokens: 0,

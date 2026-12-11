@@ -16,9 +16,9 @@ import {
   claimInserts,
   claimNextTurn,
   dropClaimed,
-  hasUnclaimedInserts,
   listQueue,
   pushQueue,
+  remainingInserts,
   settleInserts
 } from './queue'
 import {
@@ -86,7 +86,12 @@ async function drive(conversationId: string, controller: AbortController): Promi
   const emit = (event: AgentEvent): void => {
     // 一轮结局以 core 的 turn-end 为权威（不靠 signal.aborted 反推，避免「跑完但 signal 也已 abort」的竞态）
     if (event.type === 'turn-end') {
-      getRepository().turnClose({ id: event.turnId, conversationId, status: event.status })
+      getRepository().turnClose({
+        id: event.turnId,
+        conversationId,
+        status: event.status,
+        usage: event.usage
+      })
     }
     broadcast(recordEvent(event))
   }
@@ -121,7 +126,7 @@ async function drive(conversationId: string, controller: AbortController): Promi
         takeAll: () =>
           claimAllInserts(conversationId).map((item) => ({ id: item.id, text: item.text })),
         release: () => settleRound(false),
-        hasUnclaimed: () => hasUnclaimedInserts(conversationId)
+        remaining: () => remainingInserts(conversationId)
       })
 
       try {

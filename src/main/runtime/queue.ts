@@ -173,11 +173,11 @@ export function claimInserts(conversationId: string): HYEQueueItem[] {
   return pending
 }
 
-/** 有没有还没被领取的插入消息,条件边用它决定本轮要不要继续 */
-export function hasUnclaimedInserts(conversationId: string): boolean {
-  return listQueue(conversationId).some(
-    (item) => item.target === 'next-step' && item.claimed !== true
-  )
+/** 还没被领取的插队 id | 节点把它写回 state.turn，条件边读 state 决定要不要再跑一步 */
+export function remainingInserts(conversationId: string): string[] {
+  return listQueue(conversationId)
+    .filter((item) => item.target === 'next-step' && item.claimed !== true)
+    .map((item) => item.id)
 }
 
 /**
