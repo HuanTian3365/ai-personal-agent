@@ -29,6 +29,9 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
   // 不要用 cacheWriteTokens:那条路径上 cache_creation 不会填 这一列恒为 0
   const uncachedInput = turn.usage.inputTokens - turn.usage.cacheReadTokens
 
+  // 这轮用量是否不完整 | 被中断的那次调用拿不到 usage（见 TurnMessage.usageIncomplete）
+  const usageIncomplete = turn.status === 'aborted' && turn.usageIncomplete === true
+
   // 获取agent正文
   function getCopyContent(): string {
     const last = turn.items.at(-1)
@@ -90,13 +93,22 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
           {/* 用量展示 */}
           <div>
             <HoverCard>
-              <HoverCardTrigger data-action={UI_ACTIONS.turnUsageOpen.name} aria-label="查看用量">
+              <HoverCardTrigger
+                data-action={UI_ACTIONS.turnUsageOpen.name}
+                aria-label={usageIncomplete ? '查看用量（本轮不完整）' : '查看用量'}
+              >
                 <div className="flex flex-row items-center gap-1">
                   <Database size={16} />
                   用量{formatTokenCount(turn.usage.totalTokens, true)}
+                  {usageIncomplete && <span className="text-xs text-red-600">（不完整）</span>}
                 </div>
               </HoverCardTrigger>
               <HoverCardContent className="p-4">
+                {usageIncomplete && (
+                  <p className="mb-2 text-xs text-red-600">
+                    本轮被中断，被掐断的那次模型调用拿不到用量，下面只含中断前已完成的部分，实际花费更高。
+                  </p>
+                )}
                 <div className="flex flex-row items-center justify-between gap-1">
                   <div className="flex flex-row items-center gap-1">
                     <Database size={16} />

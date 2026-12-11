@@ -80,8 +80,11 @@ function parseLangChainMessage(
 
         // 会话是否被中断 | 轮状态以轮表为准，轮表缺这一行时才用标记兜底
         const aborted = msg.HYEMessageCustom?.aborted === true
-        if (aborted && turn !== undefined && !statusById.has(turn.id)) {
-          turn.status = 'aborted'
+        if (aborted && turn !== undefined) {
+          // 带中断标记的这条是「中断时正在流式输出、这次调用没落盘」才补写的半截消息，
+          // 它的量 provider 拿不到 → 这一轮用量不完整（中断落在工具执行期间不会补这条，量是完整的）
+          turn.usageIncomplete = true
+          if (!statusById.has(turn.id)) turn.status = 'aborted'
         }
 
         if (text !== '') {

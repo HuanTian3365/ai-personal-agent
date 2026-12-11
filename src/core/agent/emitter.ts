@@ -5,7 +5,12 @@ import type { MessageEventSend } from '@shared/types/message'
 interface Result {
   title: (title: string) => void
   turnStart: (turnId: string, message: MessageEventSend) => void
-  turnEnd: (turnId: string, status: AETurnEnd['status'], usage?: AETurnEnd['usage']) => void
+  turnEnd: (
+    turnId: string,
+    status: AETurnEnd['status'],
+    usage?: AETurnEnd['usage'],
+    usageIncomplete?: boolean
+  ) => void
   blockAdd: (turnId: string, block: TurnMessageBlock) => void
   reasoningStart: (turnId: string, blockId: string) => void
   reasoningDelta: (turnId: string, blockId: string, text: string) => void
@@ -57,13 +62,19 @@ export default function createEmitter(
         }
       }),
     /** 结束轮 */
-    turnEnd: (turnId: string, status: AETurnEnd['status'], usage?: AETurnEnd['usage']) =>
+    turnEnd: (
+      turnId: string,
+      status: AETurnEnd['status'],
+      usage?: AETurnEnd['usage'],
+      usageIncomplete?: boolean
+    ) =>
       emit({
         type: 'turn-end',
         conversationId,
         turnId,
         status,
         usage,
+        usageIncomplete,
         endTime: Date.now()
       }),
     /** 一次性块,应对一些特殊消息 */

@@ -23,6 +23,12 @@ export interface TurnMessage {
   items: TurnMessageBlock[]
   status: 'running' | 'done' | 'aborted'
   usage: MessageUsage
+  /**
+   * 这轮用量是否不完整 | 被中断的那次模型调用拿不到 usage 时为 true
+   *
+   * 实时由 turn-end 事件带过来；历史投影看这轮有没有「中断补写的半截消息」判定。
+   */
+  usageIncomplete?: boolean
   startTime?: number
   /** 历史投影取最后一条消息的时间 */
   endTime?: number

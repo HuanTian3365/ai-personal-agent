@@ -62,6 +62,14 @@ export interface AETurnEnd {
   /** running不会出现在这里 */
   status: 'done' | 'aborted'
   usage?: MessageUsage
+  /**
+   * 这一轮用量是否不完整
+   *
+   * 中断发生在模型流式输出中途时，被掐断的那次调用 provider 只在流末尾给 usage，客户端拿不到，
+   * 这轮用量只含中断前已完成的调用。为 true 时界面要如实标注「不完整」。
+   * 中断落在工具执行期间（内容已落盘）时用量是完整的，为 false 或省略。
+   */
+  usageIncomplete?: boolean
   endTime?: number
 }
 

@@ -200,7 +200,8 @@ export async function sendMessage({
         source: 'internal'
       })
     }
-    emitter.turnEnd(messageId, 'aborted', turnUsage)
+    // pending=true 表示中断时正有内容在流式输出、这次调用没落盘 → 它的 usage 拿不到，本轮用量不完整
+    emitter.turnEnd(messageId, 'aborted', turnUsage, pending)
   }
 
   /** 清除当前消息状态,发它对应的end事件 */

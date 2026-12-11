@@ -340,6 +340,7 @@ function turnEventHandler(
         ...turn,
         status: event.status,
         usage: event.usage ?? turn.usage,
+        usageIncomplete: event.usageIncomplete ?? turn.usageIncomplete,
         endTime: event.endTime ?? Date.now(),
         // 思考块兜一层 | 思考与正文交错时end事件可能没发出 不能让界面一直转圈
         // 工具块不在这里收尾:没等到结果就保持running 由工具块按轮状态显示未完成
