@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { AIMessage } from '@langchain/core/messages'
 import { ChatMessage } from '@langchain/core/messages'
+import { HumanMessage } from '@langchain/core/messages'
 import { ToolMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
+import { getInsertSource } from '@core/graph/nodes'
 import { parseContent, parseReasoning } from '@core/message/parseStream'
 import { addUsage } from '@core/utils/usage'
 import { getConversationTitle } from './title'
@@ -154,6 +156,14 @@ export async function sendMessage({
         })
       )
     }
+    // 已经点过插入、显示在界面上的消息：中断时它们属于这一轮，要落库
+    // 还留在排队列表里的 next-turn 不在这里（它们继续排队）
+    const inserts = (getInsertSource(conversationId)?.takeAll() ?? []).map((item) => {
+      const message = new HumanMessage({ content: item.text, id: item.id })
+      message.HYEMessageCustom = { insertFlag: true }
+      return message
+    })
+
     // 中断说明走 tips | ChatMessage(role:user) 不占 system 层级 不会覆盖人格
     // 落库后跟 aborted 标记一起进 checkpoint 下一轮模型能看到 界面也投影成 tips 块
     const tips = new ChatMessage({
@@ -164,10 +174,11 @@ export async function sendMessage({
     tips.HYEMessageCustom = { tipsIsHide: true }
 
     try {
-      // 顺序必须是 先补齐的 ToolMessage 再 aborted 标记 最后 tips 反过来就对不上了
+      // 顺序：补齐的 ToolMessage -> aborted 标记 -> 插队消息 -> tips
+      // 投影出来就是「半截思考/正文 -> 插队内容 -> 停止提示」
       await model.updateState(
         { configurable: loopConfig.configurable },
-        { messages: [...orphans, aborted, tips] }
+        { messages: [...orphans, aborted, ...inserts, tips] }
       )
     } catch (err) {
       console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)

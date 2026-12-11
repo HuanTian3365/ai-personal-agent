@@ -154,9 +154,10 @@ export const UI_ACTIONS = {
   queueItemRemove: {
     name: 'queue-item-remove'
   },
-  /** 排队行「插队」 */
+  /** 排队行「发送 / 插队」 | 空闲=发送新一轮，生成中=插队，靠 data-mode 区分 */
   queueItemInsert: {
-    name: 'queue-item-insert'
+    name: 'queue-item-insert',
+    modes: ['insert', 'send']
   },
   /** 回到底部 */
   chatScrollBottom: {

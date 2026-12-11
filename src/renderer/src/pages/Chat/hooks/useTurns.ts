@@ -29,6 +29,8 @@ export interface UseTurnsResult {
   abort: () => Promise<void>
   /** 把排队里的一条改成插队 */
   insert: (itemId: string) => Promise<void>
+  /** 把排队里的一条作为新一轮发出去（空闲时用） */
+  sendQueueItem: (itemId: string) => Promise<void>
   /** 改排队项的文案 */
   editQueue: (itemId: string, text: string) => Promise<void>
   /** 删掉排队项 */
@@ -83,15 +85,6 @@ export function useTurns(
   function applyQueue(next: HYEQueueItem[]): void {
     queueRef.current = next
     setQueue(next)
-  }
-
-  /** 还在等下一个 step 边界的插队项 | 这些块要跟着输出往后挪 */
-  function pendingInserts(): Set<string> {
-    return new Set(
-      queueRef.current
-        .filter((item) => item.target === 'next-step' && item.claimed !== true)
-        .map((item) => item.id)
-    )
   }
 
   /**
@@ -218,7 +211,7 @@ export function useTurns(
         return
       }
       // 将当前消息列表和事件消息交给事件处理器
-      setTurns((prev) => turnEventHandler(prev, event, undefined, pendingInserts()))
+      setTurns((prev) => turnEventHandler(prev, event))
       if (event.type === 'turn-start') setIsReplying(true)
       if (event.type === 'turn-end') setIsReplying(false)
       // 只换标题：归档状态等其它字段还得留在原来那份里
@@ -291,6 +284,17 @@ export function useTurns(
     if (conversationId === null) return
     await agentApi.updateQueue({ conversationId, itemId, action: { kind: 'remove' } })
   }
+  /**
+   * 把排队里的一条直接作为新一轮发出去（空闲时用）
+   *
+   * 先删掉排队里这条，再按普通发送走一遍；不先删会重复一条。
+   */
+  async function sendQueueItem(itemId: string): Promise<void> {
+    const item = queueRef.current.find((row) => row.id === itemId)
+    if (item === undefined) return
+    await removeQueue(itemId)
+    await send({ content: item.text })
+  }
 
   return {
     turns,
@@ -303,6 +307,7 @@ export function useTurns(
     send,
     abort,
     insert,
+    sendQueueItem,
     editQueue,
     removeQueue
   }
@@ -318,9 +323,7 @@ function turnEventHandler(
   /** 接收到的事件 */
   event: AgentEvent,
   /** 已经落库的块ID | 这些块内容已完整 增量事件不再追加 */
-  savedBlockIds?: Set<string>,
-  /** 还在等下一个step边界的插队块ID | 输出结束时要把它们挪到这次输出之后 */
-  pendingInserts?: Set<string>
+  savedBlockIds?: Set<string>
 ): TurnMessage[] {
   console.log('[TurnEvent]:', event)
   switch (event.type) {
@@ -459,25 +462,10 @@ function turnEventHandler(
         block.type === 'assistant' ? { ...block, content: block.content + event.text } : block
       )
 
-    case 'assistant-end': {
-      /**
-       * 这次输出结束: 还没被领走的插队块挪到它后面。
-       *
-       * 插队块是「下一次模型调用的输入」 点的那一刻它被塞在当时的末尾
-       * 但那次调用还没开始 所以它会先排在这段输出前面。这里把它挪到最后 位置就对了
-       * 已经被领走(claimed)的不动: 它正是这段输出的输入 就该在前面
-       */
-      const pending = pendingInserts
-      if (pending === undefined || pending.size === 0) return turns
-      return patchTurn(turns, event.turnId, (turn) => {
-        const moving = turn.items.filter((block) => pending.has(block.id))
-        if (moving.length === 0) return turn
-        return {
-          ...turn,
-          items: [...turn.items.filter((block) => !pending.has(block.id)), ...moving]
-        }
-      })
-    }
+    case 'assistant-end':
+      // 插队块的位置在 block-add 那一刻已经定好，不再按「是否被领走」事后挪
+      // 挪块依赖前端 queue 的 claimed 同步，已领走的插队块会被反复追到整轮末尾（见 04-待办/13）
+      return turns
 
     case 'tool-start':
       return patchTurn(turns, event.turnId, (turn) => {

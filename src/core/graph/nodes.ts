@@ -25,6 +25,8 @@ export interface InsertInput {
 export interface InsertSource {
   /** 取走这一刻待插入的消息 | 取走后不再参与续轮判断 */
   take: () => InsertInput[]
+  /** 取走所有已点插入的消息（含已领的） | 中断收尾用，取走后从队列删除 */
+  takeAll: () => InsertInput[]
   /** 本轮失败或中断 把刚取走的放回待领取 */
   release: () => void
   /** 还有没有未领取的 | 条件边用它决定本轮要不要继续 */

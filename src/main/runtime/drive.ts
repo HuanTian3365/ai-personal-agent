@@ -12,14 +12,14 @@ import type { SendMode, SendOutcome } from '@shared/types/ipcContract'
 import { getRepository } from '../database'
 import { broadcast } from '../ipc/broadcast'
 import {
+  claimAllInserts,
   claimInserts,
   claimNextTurn,
   dropClaimed,
   hasUnclaimedInserts,
   listQueue,
   pushQueue,
-  releaseInserts,
-  revertInserts
+  settleInserts
 } from './queue'
 import {
   beginTurn,
@@ -90,6 +90,20 @@ async function drive(conversationId: string, controller: AbortController): Promi
     }
     broadcast(recordEvent(event))
   }
+
+  /**
+   * 本轮收尾：把没用掉的插队项统一降级为排队，并撤回界面上那几块
+   *
+   * 正常(done)与异常(throw)都走这里；中断(aborted)的已插入项由 core 的 emitAborted
+   * 先取走落库，这里 settle 时队列里已经没有 next-step，自然什么都不做。
+   */
+  const settleRound = (completed: boolean): void => {
+    if (completed) dropClaimed(conversationId)
+    for (const item of settleInserts(conversationId)) {
+      revokeInsertBlock(conversationId, item.id)
+    }
+  }
+
   try {
     while (true) {
       // 取出一条排队消息
@@ -101,14 +115,12 @@ async function drive(conversationId: string, controller: AbortController): Promi
       // 开轮落库 | 轮 id = 本轮用户消息 id；seq / start_seq 由实现算
       getRepository().turnOpen({ id: next.id, conversationId })
 
-      // 把"去哪取插队消息"的三个回调注册给 core，core 在每次调模型前自己去取
+      // 把"去哪取插队消息"的回调注册给 core，core 在每次调模型前自己去取
       const unregister = setInsertSource(conversationId, {
         take: () => claimInserts(conversationId).map((item) => ({ id: item.id, text: item.text })),
-        release: () => {
-          for (const item of releaseInserts(conversationId)) {
-            revokeInsertBlock(conversationId, item.id)
-          }
-        },
+        takeAll: () =>
+          claimAllInserts(conversationId).map((item) => ({ id: item.id, text: item.text })),
+        release: () => settleRound(false),
         hasUnclaimed: () => hasUnclaimedInserts(conversationId)
       })
 
@@ -121,23 +133,11 @@ async function drive(conversationId: string, controller: AbortController): Promi
           emit,
           signal: controller.signal
         })
-        if (controller.signal.aborted) {
-          // 中断:这一轮没用完的插队项还回去,界面取消占位显示
-          for (const item of releaseInserts(conversationId)) {
-            revokeInsertBlock(conversationId, item.id)
-          }
-        } else {
-          // 正常跑完:领过的删掉,没领走的退回排队并撤回界面上那块
-          dropClaimed(conversationId)
-          for (const item of revertInserts(conversationId)) {
-            revokeInsertBlock(conversationId, item.id)
-          }
-        }
+        // 正常跑完：删掉已消费的，剩下的插队项降级排队；中断时 next-step 已被 core 取走
+        settleRound(!controller.signal.aborted)
       } catch {
-        // 运行出错:这一轮没用完的插队项还回去,界面取消占位显示
-        for (const item of releaseInserts(conversationId)) {
-          revokeInsertBlock(conversationId, item.id)
-        }
+        // 运行出错：这一轮没用完的插队项还回去
+        settleRound(false)
       } finally {
         unregister()
       }

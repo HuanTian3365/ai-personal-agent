@@ -19,8 +19,18 @@ export default function ChatIndex(): React.JSX.Element {
    */
   const [searchParams] = useSearchParams()
   const draftGroupKey = searchParams.get('groupKey')
-  const { turns, conversation, send, abort, isReplying, queue, insert, editQueue, removeQueue } =
-    useTurns(conversationId ?? null, draftGroupKey)
+  const {
+    turns,
+    conversation,
+    send,
+    abort,
+    isReplying,
+    queue,
+    insert,
+    sendQueueItem,
+    editQueue,
+    removeQueue
+  } = useTurns(conversationId ?? null, draftGroupKey)
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">
@@ -35,7 +45,9 @@ export default function ChatIndex(): React.JSX.Element {
             {/* 排队框 */}
             <InputQueue
               queue={queue}
+              isReplying={isReplying}
               onInsert={(itemId) => void insert(itemId)}
+              onSend={(itemId) => void sendQueueItem(itemId)}
               onEdit={(itemId, text) => void editQueue(itemId, text)}
               onRemove={(itemId) => void removeQueue(itemId)}
             />

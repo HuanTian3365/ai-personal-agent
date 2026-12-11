@@ -181,30 +181,31 @@ export function hasUnclaimedInserts(conversationId: string): boolean {
 }
 
 /**
- * 本轮失败或中断,把领取标记去掉,让它们回到待领取,返回被退回的那些
+ * 取走所有已点插入的消息（含已领的），从队列删除，返回它们
  *
- * 同时把target改回next-turn:这一轮没领走,说明它没插进去,下次当普通排队发
+ * 中断收尾专用：已经点过插入、显示在界面上的消息属于这一轮，要落进 checkpoint
+ * (见 04-待办/14)。取走后不再回到排队区；排队区里的 next-turn 不碰。
  */
-export function releaseInserts(conversationId: string): HYEQueueItem[] {
+export function claimAllInserts(conversationId: string): HYEQueueItem[] {
   const queue = listQueue(conversationId)
-  const released = queue.filter((item) => item.claimed === true)
-  if (released.length === 0) return []
+  const inserts = queue.filter((item) => item.target === 'next-step')
+  if (inserts.length === 0) return []
   write(
     conversationId,
-    queue.map((item) =>
-      item.claimed === true ? { ...item, claimed: false, target: 'next-turn' } : item
-    )
+    queue.filter((item) => item.target !== 'next-step')
   )
   persist(conversationId)
-  return released
+  return inserts
 }
 
 /**
- * 本轮正常结束,把没被领走的插队退回排队,返回被退回的那些
+ * 本轮结束，没用掉的插队项一律降级为排队，返回被降级的那些
  *
- * 走到这里说明这一轮没有下一个step边界,插队项等不到了.退回排队才不会丢
+ * 三条路径(done / aborted / throw)共用这一个收尾入口。中断或异常时，没被领走的
+ * next-step 原本会停在插队态，而排队区只画 next-turn —— 那条消息就成了隐身项
+ * (见 04-待办/14)。已领走但节点失败的也要退，所以不区分 claimed。
  */
-export function revertInserts(conversationId: string): HYEQueueItem[] {
+export function settleInserts(conversationId: string): HYEQueueItem[] {
   const queue = listQueue(conversationId)
   const pending = queue.filter((item) => item.target === 'next-step')
   if (pending.length === 0) return []

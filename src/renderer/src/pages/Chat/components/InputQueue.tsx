@@ -22,8 +22,12 @@ import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 interface Props {
   /** 排队内容 | 真相在 main 这里只负责画 */
   queue: HYEQueueItem[]
-  /** 把一条改成插队 */
+  /** 是否正在生成 | 生成中=插队，空闲=发送新一轮 */
+  isReplying: boolean
+  /** 把一条改成插队（生成中） */
   onInsert: (itemId: string) => void
+  /** 把一条作为新一轮发出去（空闲） */
+  onSend: (itemId: string) => void
   /** 改一条的文案 */
   onEdit: (itemId: string, text: string) => void
   /** 删一条 */
@@ -39,7 +43,9 @@ interface Props {
  */
 export default function InputQueue({
   queue,
+  isReplying,
   onInsert,
+  onSend,
   onEdit,
   onRemove
 }: Props): React.JSX.Element {
@@ -57,8 +63,10 @@ export default function InputQueue({
         <Card className="mx-2 px-4 py-1 rounded-b-none" data-role={UI_ROLES.queueList}>
           <QueueRow
             item={first}
+            canInsert={isReplying}
             onSave={(text) => onEdit(first.id, text)}
             onInsert={() => onInsert(first.id)}
+            onSend={() => onSend(first.id)}
             onRemove={() => onRemove(first.id)}
           />
         </Card>
@@ -85,8 +93,10 @@ export default function InputQueue({
               <Card key={item.id} className="m-0 py-0 px-2">
                 <QueueRow
                   item={item}
+                  canInsert={isReplying}
                   onSave={(text) => onEdit(item.id, text)}
                   onInsert={() => onInsert(item.id)}
+                  onSend={() => onSend(item.id)}
                   onRemove={() => onRemove(item.id)}
                 />
               </Card>
@@ -101,13 +111,18 @@ export default function InputQueue({
 
 function QueueRow({
   item,
+  canInsert,
   onSave,
   onInsert,
+  onSend,
   onRemove
 }: {
   item: HYEQueueItem
+  /** 生成中才能插队；空闲时这个按钮是「发送新一轮」 */
+  canInsert: boolean
   onSave: (text: string) => void
   onInsert: () => void
+  onSend: () => void
   onRemove: () => void
 }): React.JSX.Element {
   /** 是否正在编辑这一条 */
@@ -208,9 +223,10 @@ function QueueRow({
             <Button
               size="icon-sm"
               variant="link"
-              onClick={onInsert}
-              aria-label="插队"
+              onClick={canInsert ? onInsert : onSend}
+              aria-label={canInsert ? '插队' : '发送'}
               data-action={UI_ACTIONS.queueItemInsert.name}
+              data-mode={canInsert ? 'insert' : 'send'}
             >
               <Send />
             </Button>
