@@ -21,13 +21,13 @@ import type {
   TurnOpenFun,
   WorkspaceListFun,
   WorkspaceUpdateViewFun
-} from '@shared/types/ipcContract'
+} from '@shared/types/storageContract'
 
 /**
  * 存储层唯一对外契约。
  * 上层只依赖这个接口，将来换 Postgres 只换实现，调用方一行不动。
  *
- * 方法名一律归属前置: 域 + 动作 | 签名一律引用 ipcContract 里的 xxxFun
+ * 方法名一律归属前置: 域 + 动作 | 签名一律引用 storageContract 里的 xxxFun
  * 业务失败走 Result 不throw | 意外异常由实现内部兜成 Result
  * 初始化阶段的门卫(getRepository/getDatabase未初始化)不在此列 那是配置错误
  */
