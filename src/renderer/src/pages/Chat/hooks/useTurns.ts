@@ -1,6 +1,7 @@
 import { agentApi, conversationApi } from '@renderer/lib/ipc'
 import { useMcpBridge } from '@renderer/mcp/bridge'
 import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import type { TurnMessageBlock, TMReasoning, TurnMessage } from '@shared/types/message'
 import type { MessageEventSend } from '@shared/types/message'
 import type { SendMode } from '@shared/types/ipcContract'
@@ -257,8 +258,12 @@ export function useTurns(
         const info = await conversationApi.conversationInfo({ id: targetId })
         if (info.success && info.data !== null) setConversation(info.data)
       }
-      // 发送失败时模型会自动落一条错误消息 这里只管受没受理
-      return res.success
+      // 受理失败（草稿分组已删、入参非法等）：main 已给可显示文案，弹出来别静默
+      if (!res.success) {
+        toast.error(res.error)
+        return false
+      }
+      return true
     } finally {
       setIsSending(false)
     }
