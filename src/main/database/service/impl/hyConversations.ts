@@ -343,8 +343,9 @@ export function createConversationMethods(database: Database): ConversationMetho
         const row = database
           .prepare('SELECT * FROM hy_conversation WHERE id = ?')
           .get(request.id) as Row | undefined
-        // 查不到不是失败 | data为null 界面自己决定显示什么
-        return { success: true, data: row === undefined ? null : toConversation(row) }
+        // 查不到就是「不在了」→ 失败；草稿（本来没落库）由渲染层按正常空处理，不在这里开特例
+        if (row === undefined) return { success: false, error: '会话不存在' }
+        return { success: true, data: toConversation(row) }
       } catch (err) {
         return { success: false, error: errorText('读取会话信息', err) }
       }

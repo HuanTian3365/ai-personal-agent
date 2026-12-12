@@ -242,6 +242,9 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       return { success: false, error: '对话id不合法' }
     }
+    // 先判会话是否存在：不存在统一走失败（复用 conversationInfo，不加通道）
+    const exists = getRepository().conversationInfo({ id: conversationId })
+    if (!exists.success) return exists
     // 不经过数据层 自己兜
     try {
       const data = await getHistoryMessage(conversationId)

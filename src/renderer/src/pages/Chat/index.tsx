@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import ChatHeader from './components/ChatHeader'
 import TurnList from './components/TurnList'
 import { useTurns } from './hooks/useTurns'
@@ -22,6 +24,7 @@ export default function ChatIndex(): React.JSX.Element {
   const {
     turns,
     conversation,
+    error,
     send,
     abort,
     isReplying,
@@ -31,6 +34,11 @@ export default function ChatIndex(): React.JSX.Element {
     editQueue,
     removeQueue
   } = useTurns(conversationId ?? null, draftGroupKey)
+
+  // 读历史/会话失败用轻提示，不占页面；「会话不存在」未来由会话记录回退接管（见 08-讨论/02）
+  useEffect(() => {
+    if (error !== null) toast.error(error)
+  }, [error])
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">

@@ -155,7 +155,7 @@ export type ConversationForkFun = (request: ConversationForkReq) => Conversation
 export interface ConversationInfoReq {
   id: string
 }
-export type ConversationInfoRes = Result<HYConversation | null>
+export type ConversationInfoRes = Result<HYConversation>
 export type ConversationInfoFun = (request: ConversationInfoReq) => ConversationInfoRes
 
 // ========== 读对话标题 | 只在core内部用 没开IPC通道

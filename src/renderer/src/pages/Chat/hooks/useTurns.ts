@@ -126,12 +126,14 @@ export function useTurns(
           agentApi.queue({ conversationId })
         ])
         if (cancelled) return
-        // 四个都是Result | 任一个失败就整体报错
-        if (!listRes.success) {
+        // 四个都是Result | 真会话任一个失败就整体报错；
+        // 草稿（还没落库）在库里本来就不存在，两个读通道会返回「会话不存在」，那是正常空，不当错误
+        const isDraft = draftGroupKey !== null
+        if (!listRes.success && !isDraft) {
           setError(listRes.error)
           return
         }
-        if (!infoRes.success) {
+        if (!infoRes.success && !isDraft) {
           setError(infoRes.error)
           return
         }
@@ -143,8 +145,8 @@ export function useTurns(
           setError(queueRes.error)
           return
         }
-        const list = listRes.data
-        const info = infoRes.data
+        const list = listRes.success ? listRes.data : []
+        const info = infoRes.success ? infoRes.data : null
         const snap = snapRes.data
         const queued = queueRes.data
 
@@ -176,7 +178,7 @@ export function useTurns(
         readyRef.current = true
         // 设置消息列表和会话信息
         setTurns(next)
-        setConversation(info ?? null)
+        setConversation(info)
         applyQueue(queued)
         // 最后一轮还在跑 按钮才是「停止」
         setIsReplying(next.at(-1)?.status === 'running')
@@ -193,7 +195,7 @@ export function useTurns(
     return () => {
       cancelled = true
     }
-  }, [conversationId])
+  }, [conversationId, draftGroupKey])
 
   /**
    * 订阅来着core侧发送的AgentEvent消息
@@ -256,7 +258,7 @@ export function useTurns(
        */
       if (res.success && wasDraft) {
         const info = await conversationApi.conversationInfo({ id: targetId })
-        if (info.success && info.data !== null) setConversation(info.data)
+        if (info.success) setConversation(info.data)
       }
       // 受理失败（草稿分组已删、入参非法等）：main 已给可显示文案，弹出来别静默
       if (!res.success) {
