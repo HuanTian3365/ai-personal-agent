@@ -35,9 +35,13 @@ export default function ChatIndex(): React.JSX.Element {
     removeQueue
   } = useTurns(conversationId ?? null, draftGroupKey)
 
-  // 读历史/会话失败用轻提示，不占页面；「会话不存在」未来由会话记录回退接管（见 08-讨论/02）
+  // 无轮错误（读历史/会话失败）用轻提示：带「确定」按钮、不自动消失；「会话不存在」未来由会话记录回退接管
   useEffect(() => {
-    if (error !== null) toast.error(error)
+    if (error === null) return
+    const id = toast.error(error, {
+      duration: Infinity,
+      action: { label: '确定', onClick: () => toast.dismiss(id) }
+    })
   }, [error])
 
   return (

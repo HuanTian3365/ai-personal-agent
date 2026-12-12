@@ -1,4 +1,4 @@
-import type { TurnMessageBlock, MessageUsage, TurnMessage } from '@shared/types/message'
+import type { TurnMessageBlock, MessageUsage, TurnMessage, TMError } from '@shared/types/message'
 import type { HYEQueueItem } from './hyExpand'
 
 /**
@@ -62,6 +62,8 @@ export interface AETurnEnd {
   /** running不会出现在这里 */
   status: 'done' | 'aborted' | 'error'
   usage?: MessageUsage
+  /** 轮级错误 | 落 hy_turn.error，刷新后投影重建 */
+  error?: TMError
   /**
    * 这一轮用量是否不完整
    *

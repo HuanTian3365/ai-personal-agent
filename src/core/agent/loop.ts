@@ -10,7 +10,7 @@ import { addUsage } from '@core/utils/usage'
 import { getConversationTitle } from './title'
 import type { MessageEventSend } from '@shared/types/message'
 import type { AgentEvent } from '@shared/types/agentEvent'
-import type { MessageUsage } from '@shared/types/message'
+import type { MessageUsage, TMError } from '@shared/types/message'
 import { init, initBlockState, initUsage } from './init'
 import type { BlockState, InitResult } from './init'
 import createEmitter from './emitter'
@@ -95,16 +95,17 @@ export async function sendMessage({
     if (await settleAttempt()) return
 
     // 真错误,即非停止错误,可能来源于模型或者其他奇怪的地方
-    // message 给人看的话,detail 留原始异常；source 只做图标/分组,不进文案
-    emitter.blockAdd(messageId, {
+    // 固定 id 与投影同源（${turnId}:error），重放时不会并排两条
+    const errBlock: TMError = {
       type: 'error',
-      id: randomUUID(),
+      id: `${messageId}:error`,
       message: '模型调用失败，请稍后重试或检查模型配置',
       source: 'model',
       detail: err instanceof Error ? err.message : String(err)
-    })
-    // 结束本轮（失败就是失败，不再报「已完成」）
-    emitter.turnEnd(messageId, 'error', turnUsage)
+    }
+    emitter.blockAdd(messageId, errBlock)
+    // 结束本轮（失败就是失败，不再报「已完成」），error 一起落 hy_turn
+    emitter.turnEnd(messageId, 'error', turnUsage, undefined, errBlock)
     throw err
   }
 
@@ -140,6 +141,8 @@ export async function sendMessage({
     // 内容已落盘(pending=false，比如中断发生在工具执行期间)就什么都不补：
     // 再补一条 content 为空的 AIMessage 会进 checkpoint 并在下一轮发给 provider，严格实现会 400。
     // 中断语义由下面的 tips 文本 + 轮表 status=aborted 承载，不再依赖空 assistant 上的标记。
+    /** 中断收尾写库失败时的错误 | 一起落 hy_turn.error */
+    let abortError: TMError | undefined
     const abortedMessages: AIMessage[] = []
     if (pending) {
       const message = new AIMessage({
@@ -195,16 +198,17 @@ export async function sendMessage({
       // 不能只打日志：这批补丁缺失时 checkpoint 会留下孤立的 tool_calls，
       // 下一轮请求会被严格实现的 provider 直接拒绝，而用户只看到「已中断」。
       // 升级成界面上的 error 块，并明确告知下一步怎么办。
-      emitter.blockAdd(messageId, {
+      abortError = {
         type: 'error',
-        id: randomUUID(),
+        id: `${messageId}:error`,
         message: '中断收尾数据保存失败，本对话继续发送可能失败，建议新建对话。',
         source: 'ipc',
         detail: err instanceof Error ? err.message : String(err)
-      })
+      }
+      emitter.blockAdd(messageId, abortError)
     }
     // pending=true 表示中断时正有内容在流式输出、这次调用没落盘 → 它的 usage 拿不到，本轮用量不完整
-    emitter.turnEnd(messageId, 'aborted', turnUsage, pending)
+    emitter.turnEnd(messageId, 'aborted', turnUsage, pending, abortError)
   }
 
   /** 清除当前消息状态,发它对应的end事件 */

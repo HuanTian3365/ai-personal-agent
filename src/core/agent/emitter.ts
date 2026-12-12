@@ -9,7 +9,8 @@ interface Result {
     turnId: string,
     status: AETurnEnd['status'],
     usage?: AETurnEnd['usage'],
-    usageIncomplete?: boolean
+    usageIncomplete?: boolean,
+    error?: AETurnEnd['error']
   ) => void
   blockAdd: (turnId: string, block: TurnMessageBlock) => void
   reasoningStart: (turnId: string, blockId: string) => void
@@ -66,7 +67,8 @@ export default function createEmitter(
       turnId: string,
       status: AETurnEnd['status'],
       usage?: AETurnEnd['usage'],
-      usageIncomplete?: boolean
+      usageIncomplete?: boolean,
+      error?: AETurnEnd['error']
     ) =>
       emit({
         type: 'turn-end',
@@ -75,6 +77,7 @@ export default function createEmitter(
         status,
         usage,
         usageIncomplete,
+        error,
         endTime: Date.now()
       }),
     /** 一次性块,应对一些特殊消息 */

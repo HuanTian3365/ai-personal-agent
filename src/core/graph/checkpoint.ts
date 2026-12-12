@@ -292,12 +292,12 @@ class SqliteSaver extends BaseCheckpointSaver {
     remove()
   }
 
-  /** 按会话取轮表的 id 与状态 | 投影用，只读 */
-  listTurns(conversationId: string): { id: string; status: string }[] {
+  /** 按会话取轮表的 id、状态与错误 | 投影用，只读 */
+  listTurns(conversationId: string): { id: string; status: string; error: string | null }[] {
     this.ensureSchema()
     return this.database
-      .prepare(`SELECT id, status FROM ${TURNS} WHERE conversation_id = ? ORDER BY seq ASC`)
-      .all(conversationId) as { id: string; status: string }[]
+      .prepare(`SELECT id, status, error FROM ${TURNS} WHERE conversation_id = ? ORDER BY seq ASC`)
+      .all(conversationId) as { id: string; status: string; error: string | null }[]
   }
 
   /**

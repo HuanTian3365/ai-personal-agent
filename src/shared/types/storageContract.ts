@@ -15,7 +15,7 @@
 
 import type { HYConversation, HYGroup, HYWorkspace } from './hyEntity'
 import type { HYEConversationExpand, HYEWorkspaceSetting } from './hyExpand'
-import type { MessageUsage } from './message'
+import type { MessageUsage, TMError } from './message'
 import type { Result } from './result'
 
 /** ====================  workspace  ==================== */
@@ -231,6 +231,8 @@ export interface TurnCloseReq {
   status: 'done' | 'aborted' | 'error'
   /** 本轮用量 | turn-end 事件带出来的，有就写进 hy_turn.usage */
   usage?: MessageUsage
+  /** 本轮错误 | 有就写进 hy_turn.error（轮级元信息，不进消息流、不发给模型） */
+  error?: TMError
 }
 export type TurnCloseRes = Result
 export type TurnCloseFun = (request: TurnCloseReq) => TurnCloseRes

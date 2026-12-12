@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS hy_turn
     start_seq       INTEGER NOT NULL,                -- 这轮从第几条消息开始（hy_message.seq）
     end_seq         INTEGER,                         -- 到第几条结束；跑着的时候为 NULL
     usage           TEXT    NOT NULL DEFAULT '{}',   -- 用量/耗时 JSON；第四步才填，先留位
+    error           TEXT,                            -- 轮级错误 JSON（message/source/detail）；null=无
     created_at      BIGINT  NOT NULL,                -- 创建时间，Unix 毫秒
     updated_at      BIGINT  NOT NULL,                -- 最后修改时间，Unix 毫秒
     UNIQUE (conversation_id, seq)                    -- 同一会话内轮号唯一

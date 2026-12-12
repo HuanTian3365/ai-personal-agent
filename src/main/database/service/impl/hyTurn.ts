@@ -48,11 +48,12 @@ export function createTurnMethods(
           .prepare('SELECT COALESCE(MAX(seq), 0) AS n FROM hy_message WHERE conversation_id = ?')
           .get(request.conversationId) as { n: number }
         const usageJson = request.usage === undefined ? '{}' : JSON.stringify(request.usage)
+        const errorJson = request.error === undefined ? null : JSON.stringify(request.error)
         const info = database
           .prepare(
-            'UPDATE hy_turn SET status = ?, end_seq = ?, usage = ?, updated_at = ? WHERE id = ?'
+            'UPDATE hy_turn SET status = ?, end_seq = ?, usage = ?, error = ?, updated_at = ? WHERE id = ?'
           )
-          .run(request.status, endRow.n, usageJson, Date.now(), request.id)
+          .run(request.status, endRow.n, usageJson, errorJson, Date.now(), request.id)
         if (info.changes === 0) return { success: false, error: '轮不存在' }
         return { success: true, data: undefined }
       } catch (err) {

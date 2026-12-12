@@ -24,7 +24,7 @@ import {
  * v10 升版本的原因: 新增 hy_turn 表 + hy_message 加 turn_id 列 | 轮落库
  * 伴随旧数据清空（计划 03），交给 migrate 删表重建，不做补列迁移
  */
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 /**
  * 索引

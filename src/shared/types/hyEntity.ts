@@ -110,6 +110,8 @@ export interface HYTun {
   endSeq: number | null
   /** 用量/耗时 JSON | 第四步才填 现在一般空对象 */
   usage: Record<string, unknown>
+  /** 轮级错误 JSON（message/source/detail）| null 表示这一轮没出错 */
+  error: string | null
   /** Unix毫秒 */
   createdAt: number
   /** Unix毫秒 */

@@ -2,7 +2,7 @@ import type { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messag
 import { getChatGraph } from '@core/graph/chat'
 import { getCheckpointStore } from '@core/graph/checkpoint'
 import { addUsage } from '@core/utils/usage'
-import type { TurnMessageBlock, TMTool, TurnMessage } from '@shared/types/message'
+import type { TurnMessageBlock, TMTool, TurnMessage, TMError } from '@shared/types/message'
 import { parseContent, parseReasoning } from './parseStream'
 
 /** 读一个会话的全部历史消息 */
@@ -27,10 +27,14 @@ export async function getHistoryMessage(conversationId: string): Promise<TurnMes
  */
 function parseLangChainMessage(
   messages: BaseMessage[],
-  turnRows: { id: string; status: string }[]
+  turnRows: { id: string; status: string; error: string | null }[]
 ): TurnMessage[] {
   /** 轮表里每轮的状态 | 投影的 status 从这里取 */
   const statusById = new Map(turnRows.map((row) => [row.id, row.status]))
+  /** 轮表里每轮的错误 | 有就投影成 error 块（与实时块同 id） */
+  const errorById = new Map(
+    turnRows.filter((row) => row.error !== null).map((row) => [row.id, row.error as string])
+  )
   /** 所有轮消息 */
   const result: TurnMessage[] = []
   /** 获取当前轮(最新轮) */
@@ -166,6 +170,28 @@ function parseLangChainMessage(
       if (turn !== undefined && ts > 0) turn.endTime = ts
     }
   })
+
+  // 轮级错误落过库：统一补到每轮末尾（id 与实时块同源，重放时不会重复）
+  for (const turn of result) {
+    const raw = errorById.get(turn.id)
+    if (raw === undefined) continue
+    try {
+      const parsed = JSON.parse(raw) as {
+        message: string
+        source: TMError['source']
+        detail?: string
+      }
+      turn.items.push({
+        type: 'error',
+        id: `${turn.id}:error`,
+        message: parsed.message,
+        source: parsed.source,
+        ...(parsed.detail === undefined ? {} : { detail: parsed.detail })
+      })
+    } catch {
+      // 坏数据忽略，不让投影整轮失败
+    }
+  }
 
   return result
 
