@@ -95,14 +95,16 @@ export async function sendMessage({
     if (await settleAttempt()) return
 
     // 真错误,即非停止错误,可能来源于模型或者其他奇怪的地方
+    // message 给人看的话,detail 留原始异常；source 只做图标/分组,不进文案
     emitter.blockAdd(messageId, {
       type: 'error',
       id: randomUUID(),
-      message: err instanceof Error ? err.message : String(err),
-      source: 'model'
+      message: '模型调用失败，请稍后重试或检查模型配置',
+      source: 'model',
+      detail: err instanceof Error ? err.message : String(err)
     })
-    // 结束本轮
-    emitter.turnEnd(messageId, 'done', turnUsage)
+    // 结束本轮（失败就是失败，不再报「已完成」）
+    emitter.turnEnd(messageId, 'error', turnUsage)
     throw err
   }
 
@@ -196,8 +198,9 @@ export async function sendMessage({
       emitter.blockAdd(messageId, {
         type: 'error',
         id: randomUUID(),
-        message: `中断收尾数据保存失败：${err instanceof Error ? err.message : String(err)}。本对话继续发送可能失败，建议新建对话。`,
-        source: 'internal'
+        message: '中断收尾数据保存失败，本对话继续发送可能失败，建议新建对话。',
+        source: 'ipc',
+        detail: err instanceof Error ? err.message : String(err)
       })
     }
     // pending=true 表示中断时正有内容在流式输出、这次调用没落盘 → 它的 usage 拿不到，本轮用量不完整

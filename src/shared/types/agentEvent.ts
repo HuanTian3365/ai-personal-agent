@@ -60,7 +60,7 @@ export interface AETurnEnd {
   /** 用用户消息的id当轮id */
   turnId: string
   /** running不会出现在这里 */
-  status: 'done' | 'aborted'
+  status: 'done' | 'aborted' | 'error'
   usage?: MessageUsage
   /**
    * 这一轮用量是否不完整

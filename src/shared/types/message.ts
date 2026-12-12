@@ -21,7 +21,7 @@ export interface TurnMessage {
   user: TMUser | null
   /** 本轮产出的消息块 | 按时间排 */
   items: TurnMessageBlock[]
-  status: 'running' | 'done' | 'aborted'
+  status: 'running' | 'done' | 'aborted' | 'error'
   usage: MessageUsage
   /**
    * 这轮用量是否不完整 | 被中断的那次模型调用拿不到 usage 时为 true
@@ -93,14 +93,20 @@ export interface TMTool {
   status: 'running' | 'done' | 'error'
 }
 
+/** 报错来源 | 只用于图标/颜色/分组 不直接显示给用户 */
+export type TMErrorSource = 'model' | 'tool' | 'store' | 'history' | 'ipc' | 'render' | 'unknown'
+
 /** 一次报错 */
 export interface TMError {
   type: 'error'
   /** 实时抛的错在这里现造 不等同于消息id */
   id: string
+  /** 给用户看的话 | 唯一的展示文本 */
   message: string
-  /** internal是我们自己的兜底 | 目前只有model在生产 */
-  source: 'model' | 'internal'
+  /** 问题来源 | 只用于图标/颜色/分组 不直接显示 */
+  source: TMErrorSource
+  /** 原始异常文本 | 折叠或调试用 不默认展示 */
+  detail?: string
 }
 /** 认不出来的块 | 原样留着 不丢数据 */
 export interface TMUnknown {

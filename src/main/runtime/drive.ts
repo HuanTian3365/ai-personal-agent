@@ -180,11 +180,12 @@ async function drive(conversationId: string, controller: AbortController): Promi
             block: {
               type: 'error',
               id: randomUUID(),
-              message: `这一轮启动失败：${err instanceof Error ? err.message : String(err)}`,
-              source: 'internal'
+              message: '这一轮启动失败，请重试或新建对话。',
+              source: 'ipc',
+              detail: err instanceof Error ? err.message : String(err)
             }
           })
-          emit({ type: 'turn-end', conversationId, turnId: next.id, status: 'done' })
+          emit({ type: 'turn-end', conversationId, turnId: next.id, status: 'error' })
         } else {
           console.error('[drive] 轮失败（core 已报过）:', err instanceof Error ? err.message : err)
         }

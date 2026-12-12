@@ -112,7 +112,7 @@ function parseLangChainMessage(
               id,
               type: 'error',
               message: '这条消息没有内容（既没正文、也没思考、也没工具调用）。',
-              source: 'model'
+              source: 'history'
             },
             ts,
             turnId
@@ -184,6 +184,11 @@ function parseLangChainMessage(
     return undefined
   }
 
+  /** 轮表状态 → 投影状态 | 只认 aborted/error，其余都算 done（running 不该出现在历史里） */
+  function toTurnStatus(raw: string | undefined): TurnMessage['status'] {
+    return raw === 'aborted' || raw === 'error' ? raw : 'done'
+  }
+
   /** 轮消息构建 */
   function insertTurn(content: TurnMessageBlock, ts: number, turnId: string | null): void {
     // 第一条消息,或 turn_id 变了 -> 开新的一轮
@@ -195,7 +200,7 @@ function parseLangChainMessage(
         user: null,
         items: [],
         // 状态从轮表取；轮表缺这一行（老数据/防御）就按 done
-        status: statusById.get(turnId ?? '') === 'aborted' ? 'aborted' : 'done',
+        status: toTurnStatus(statusById.get(turnId ?? '')),
         usage: {
           inputTokens: 0,
           outputTokens: 0,

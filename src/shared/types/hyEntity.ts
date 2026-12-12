@@ -102,8 +102,8 @@ export interface HYTun {
   conversationId: string
   /** 会话内第几轮 从1起 */
   seq: number
-  /** running 进行中 / done 正常答完 / aborted 被打断 */
-  status: 'running' | 'done' | 'aborted'
+  /** running 进行中 / done 正常答完 / aborted 被打断 / error 失败 */
+  status: 'running' | 'done' | 'aborted' | 'error'
   /** 这轮从第几条消息开始（hy_message.seq） */
   startSeq: number
   /** 到第几条结束 | 跑着时为 null */

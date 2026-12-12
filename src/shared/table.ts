@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS hy_turn
     id              TEXT PRIMARY KEY,                -- 轮 id = 该轮首条用户消息 id
     conversation_id TEXT    NOT NULL,                -- 所属对话
     seq             INTEGER NOT NULL,                -- 会话内第几轮，从 1 起
-    status          TEXT    NOT NULL,                -- running / done / aborted
+    status          TEXT    NOT NULL,                -- running / done / aborted / error
     start_seq       INTEGER NOT NULL,                -- 这轮从第几条消息开始（hy_message.seq）
     end_seq         INTEGER,                         -- 到第几条结束；跑着的时候为 NULL
     usage           TEXT    NOT NULL DEFAULT '{}',   -- 用量/耗时 JSON；第四步才填，先留位

@@ -227,8 +227,8 @@ export interface TurnCloseReq {
   id: string
   /** 所属对话 */
   conversationId: string
-  /** 结局：正常答完 / 被打断 */
-  status: 'done' | 'aborted'
+  /** 结局：正常答完 / 被打断 / 失败 */
+  status: 'done' | 'aborted' | 'error'
   /** 本轮用量 | turn-end 事件带出来的，有就写进 hy_turn.usage */
   usage?: MessageUsage
 }

@@ -48,10 +48,14 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
           <p
             className={cn(
               'font-bold italic text-sm text-gray-500',
-              turn.status === 'aborted' && 'text-red-600'
+              (turn.status === 'aborted' || turn.status === 'error') && 'text-red-600'
             )}
           >
-            {turn.status === 'done' ? `已完成, 用时${formatDuration(elapsedMs)}` : '已中断'}
+            {turn.status === 'done'
+              ? `已完成, 用时${formatDuration(elapsedMs)}`
+              : turn.status === 'error'
+                ? '失败'
+                : '已中断'}
           </p>
           <hr className="border-t border-gray-500 m-0 my-2" />
         </div>
