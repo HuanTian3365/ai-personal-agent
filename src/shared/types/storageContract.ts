@@ -236,3 +236,7 @@ export interface TurnCloseReq {
 }
 export type TurnCloseRes = Result
 export type TurnCloseFun = (request: TurnCloseReq) => TurnCloseRes
+
+// ========== 崩溃修复：把残留的 running 轮判成中断 | main 启动时调一次 无参 无IPC通道
+export type TurnAbortStaleRes = Result
+export type TurnAbortStaleFun = () => TurnAbortStaleRes

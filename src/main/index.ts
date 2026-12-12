@@ -61,6 +61,8 @@ app.whenReady().then(async () => {
   await openDatabase(paths.db)
   // 初始化 core：依赖全部由这里注入（连接、存储实现、日志目录），core 自己不碰 Electron
   initCore({ database: getDatabase(), store: getRepository(), logDir: paths.logs })
+  // 崩溃修复：上次进程被杀留下的 running 轮判成中断（agent 层职责，见 04-待办/05）
+  getRepository().turnAbortStale()
 
   // 通过注册中心给ipc添加事件
   mount(ipcMain)

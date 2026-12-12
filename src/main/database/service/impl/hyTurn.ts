@@ -12,7 +12,7 @@ import { errorText } from '@main/utils/error'
  */
 export function createTurnMethods(
   database: Database
-): Pick<DatabaseRepository, 'turnOpen' | 'turnClose'> {
+): Pick<DatabaseRepository, 'turnOpen' | 'turnClose' | 'turnAbortStale'> {
   return {
     /**
      * 开一轮
@@ -58,6 +58,23 @@ export function createTurnMethods(
         return { success: true, data: undefined }
       } catch (err) {
         return { success: false, error: errorText('关一轮', err) }
+      }
+    },
+    /** 崩溃修复：把全表残留的 running 轮判成中断 | 启动时调一次 */
+    turnAbortStale() {
+      try {
+        database
+          .prepare(
+            `UPDATE hy_turn
+               SET status = 'aborted',
+                   end_seq = (SELECT COALESCE(MAX(seq), 0) FROM hy_message WHERE conversation_id = hy_turn.conversation_id),
+                   updated_at = ?
+             WHERE status = 'running'`
+          )
+          .run(Date.now())
+        return { success: true, data: undefined }
+      } catch (err) {
+        return { success: false, error: errorText('崩溃修复', err) }
       }
     }
   }

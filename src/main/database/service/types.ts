@@ -17,6 +17,7 @@ import type {
   GroupRenameFun,
   GroupReorderFun,
   MessageExistsFun,
+  TurnAbortStaleFun,
   TurnCloseFun,
   TurnOpenFun,
   WorkspaceListFun,
@@ -81,4 +82,6 @@ export interface DatabaseRepository {
   turnOpen: TurnOpenFun
   /** 关一轮 | main 收到 turn-end 时调 */
   turnClose: TurnCloseFun
+  /** 崩溃修复 | main 启动时把残留的 running 轮判成中断 */
+  turnAbortStale: TurnAbortStaleFun
 }
