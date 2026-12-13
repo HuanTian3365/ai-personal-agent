@@ -6,11 +6,6 @@
  * 例外: HYEQueueItem.claimed 是运行态 但它跟排队项同生共死 留在一处 不另开文件
  */
 
-import type { HYMessage } from './hyEntity'
-// 没有这行 tsc在web侧解析不到这个模块 declare module会报TS2664
-// type-only的副作用导入 不产生运行时代码
-import type {} from '@langchain/core/messages'
-
 /** ====================  hy_workspace 工作区表  ==================== */
 
 /** hy_workspace 的 setting 列 | 视图偏好 缺 key 或值不认识由读取方按默认补 */
@@ -59,15 +54,4 @@ export interface HYEMessageCustom {
   insertFlag?: boolean
   /** 不参与界面渲染 只发给模型 */
   tipsIsHide?: boolean
-}
-
-// 让所有LangChain消息带上行级字段与业务自定义字段 只对类型生效 不产生运行时代码
-// 副作用: 任何参与编译的单元里BaseMessage都多出这两个属性
-// TODO(优化): 挪进core(只有node侧用得到BaseMessage) 让shared不再依赖@langchain
-// 见 docs/04-待办/16.发起-TODO-shared-types分组规则未成文.md
-declare module '@langchain/core/messages' {
-  interface BaseMessage {
-    HYMessage?: HYMessage
-    HYEMessageCustom?: HYEMessageCustom
-  }
 }
