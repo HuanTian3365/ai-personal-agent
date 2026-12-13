@@ -36,8 +36,8 @@ import {
  * 提交一条消息。
  *
  * 会话空闲->入队并起驱动(队列里若有上次中断留下的,会先发它们,先进先出)
- * 会话在跑+insert->入队next-step 并立即画进当前轮
- * 会话在跑+queue->入队next-turn 等本轮结束
+ * 会话在跑+next-step->入队并立即画进当前轮
+ * 会话在跑+next-turn->入队等本轮结束
  */
 export function submitMessage(props: {
   /** 会话id */
@@ -53,7 +53,7 @@ export function submitMessage(props: {
   // 生成中
   if (isRunning(conversationId)) {
     // 插入
-    if (mode === 'insert') {
+    if (mode === 'next-step') {
       const queue = pushQueue(conversationId, text, 'next-step')
       const item = queue.at(-1)
       if (item !== undefined) emitInsertBlock(conversationId, item)

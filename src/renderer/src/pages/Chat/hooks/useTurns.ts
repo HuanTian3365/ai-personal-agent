@@ -228,7 +228,7 @@ export function useTurns(
   }, [conversationId, mcpBridge])
 
   /** 发送消息 | 受理即返回 整轮跑完靠事件推 */
-  async function send(message: MessageEventSend, mode: SendMode = 'queue'): Promise<boolean> {
+  async function send(message: MessageEventSend, mode: SendMode = 'next-turn'): Promise<boolean> {
     // 初始化
     if (conversationId === null) return false
     setIsSending(true)

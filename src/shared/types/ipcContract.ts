@@ -36,8 +36,8 @@ export type ToAsync<F> = F extends (...args: infer A) => infer R
 export type { MessageEventSend } from './message'
 
 // ========== 发送的投递方式
-/** queue: 排队等本轮结束 insert: 推进当前轮 */
-export type SendMode = 'queue' | 'insert'
+/** next-turn: 排队等本轮结束 next-step: 推进当前轮（插队） */
+export type SendMode = 'next-turn' | 'next-step'
 
 // ========== 发送的投递结果
 /**

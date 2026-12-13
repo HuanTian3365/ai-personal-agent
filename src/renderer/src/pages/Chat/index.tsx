@@ -68,7 +68,7 @@ export default function ChatIndex(): React.JSX.Element {
               isSending={isReplying}
               disabled={conversation?.archivedFlag === true}
               onSend={send}
-              onQueue={(text) => void send({ content: text }, 'queue')}
+              onQueue={(text) => void send({ content: text }, 'next-turn')}
               onAbort={abort}
             />
           </div>

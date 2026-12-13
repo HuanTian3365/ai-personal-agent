@@ -16,7 +16,7 @@ import { abortRun, emitInsertBlock, emitQueue, getSnapshot } from '../../runtime
  * 失败一律走Result不throw | 渲染层只判success 入参按unknown收
  */
 export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
-  // 发送对话：mode=queue 排队等本轮结束 | mode=insert 生成中推进当前轮 | 受理即返回 进度靠事件推
+  // 发送对话：mode=next-turn 排队等本轮结束 | mode=next-step 生成中推进当前轮 | 受理即返回 进度靠事件推
   ipcMain.handle(IPC.agent.send, (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
@@ -32,8 +32,8 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     ) {
       return { success: false, error: '发送内容不能为空' }
     }
-    if (mode !== 'queue' && mode !== 'insert') {
-      return { success: false, error: '投递方式只能是queue或insert' }
+    if (mode !== 'next-turn' && mode !== 'next-step') {
+      return { success: false, error: '投递方式只能是next-turn或next-step' }
     }
     // 草稿态：库里还没有这条会话，先按分组把它建出来再发
     // 校验顺序在提交之前：ensure 失败就整条不发，不留下「行建了、消息没发」的中间态
