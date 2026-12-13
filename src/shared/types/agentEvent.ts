@@ -1,4 +1,9 @@
-import type { TurnMessageBlock, MessageUsage, TurnMessage, TMError } from '@shared/types/message'
+import type {
+  TurnMessageBlock,
+  MessageUsage,
+  MessageEventSend,
+  TMError
+} from '@shared/types/message'
 import type { HYEQueueItem } from './hyExpand'
 
 /**
@@ -50,8 +55,10 @@ interface AEBlockBase {
 export interface AETurnStart {
   type: 'turn-start'
   conversationId: string
-  /** 只有user有值 items空 status=running */
-  turn: TurnMessage
+  /** 轮 id = 用户发起消息的 id */
+  turnId: string
+  /** 用户发起的那条消息 | 轮的空壳（items / usage / 时间）由渲染层建 */
+  user: MessageEventSend
 }
 /** 结束一轮 */
 export interface AETurnEnd {

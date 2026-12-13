@@ -156,21 +156,8 @@ async function drive(conversationId: string, controller: AbortController): Promi
             emit({
               type: 'turn-start',
               conversationId,
-              turn: {
-                id: next.id,
-                user: { type: 'user', id: next.id, content: next.text, time: Date.now() },
-                items: [],
-                status: 'running',
-                usage: {
-                  inputTokens: 0,
-                  outputTokens: 0,
-                  cacheReadTokens: 0,
-                  cacheWriteTokens: 0,
-                  totalTokens: 0
-                },
-                startTime: Date.now(),
-                endTime: 0
-              }
+              turnId: next.id,
+              user: { content: next.text }
             })
           }
           const errBlock = {

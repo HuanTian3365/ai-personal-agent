@@ -335,12 +335,33 @@ function turnEventHandler(
   console.log('[DEBUG-TurnEvent]:', event)
   switch (event.type) {
     case 'turn-start': {
-      // 事件给出的轮是否在本地
-      const at = turns.findIndex((turn) => turn.id === event.turn.id)
-      // 首次见到:直接追加
-      if (at === -1) return [...turns, event.turn]
-      // 已经存在(历史里已拉回来|快照重复投递),只把它标成正在跑,别动已有的items
-      return turns.map((turn, index) => (index === at ? { ...turn, status: 'running' } : turn))
+      // 已经有这轮（历史拉回来 / 快照重复投递）：只置 running，别动 items
+      const at = turns.findIndex((turn) => turn.id === event.turnId)
+      if (at !== -1)
+        return turns.map((turn, index) => (index === at ? { ...turn, status: 'running' } : turn))
+      // 首次见到：轮形状归渲染层，用 turnId + 用户消息自己建一个空轮
+      const now = Date.now()
+      const turn: TurnMessage = {
+        id: event.turnId,
+        user: {
+          ...event.user,
+          type: 'user',
+          id: event.turnId,
+          time: now
+        },
+        items: [],
+        status: 'running',
+        usage: {
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          totalTokens: 0
+        },
+        startTime: now,
+        endTime: 0
+      }
+      return [...turns, turn]
     }
     case 'turn-end':
       return patchTurn(turns, event.turnId, (turn) => ({

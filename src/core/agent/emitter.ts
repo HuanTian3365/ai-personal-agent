@@ -38,30 +38,7 @@ export default function createEmitter(
       }),
     /** 启动轮 */
     turnStart: (turnId: string, message: MessageEventSend) =>
-      emit({
-        type: 'turn-start',
-        conversationId,
-        turn: {
-          id: turnId,
-          user: {
-            ...message,
-            time: Date.now(),
-            id: turnId,
-            type: 'user'
-          },
-          items: [],
-          status: 'running',
-          usage: {
-            inputTokens: 0,
-            outputTokens: 0,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-            totalTokens: 0
-          },
-          startTime: Date.now(),
-          endTime: 0
-        }
-      }),
+      emit({ type: 'turn-start', conversationId, turnId, user: message }),
     /** 结束轮 */
     turnEnd: (
       turnId: string,
