@@ -1,9 +1,4 @@
-import type {
-  TurnMessageBlock,
-  MessageUsage,
-  MessageEventSend,
-  TMError
-} from '@shared/types/message'
+import type { MessageUsage, MessageEventSend, TMError, TMErrorSource } from '@shared/types/message'
 import type { HYEQueueItem } from './hyExpand'
 
 /**
@@ -132,13 +127,32 @@ export interface AEToolEnd extends AEBlockBase {
   result: string
 }
 
-/** 临时插一个块 | 不走流式 一次给全 */
-export interface AEBlockAdd {
+/** 临时插一个块 | 不走流式 一次给全 | 只给事实，块形状由渲染层造 */
+export type AEBlockAdd = AEBlockAddUserInsert | AEBlockAddError
+
+/** 生成中插队的用户消息块 */
+export interface AEBlockAddUserInsert {
   type: 'block-add'
   conversationId: string
   /** 用用户消息的id当轮id */
   turnId: string
-  block: TurnMessageBlock
+  kind: 'user-insert'
+  /** 块 id = 这条用户消息 id */
+  blockId: string
+  /** 用户消息内容 */
+  content: string
+}
+/** 错误块 | 模型失败 / 中断收尾失败 / 内部失败 */
+export interface AEBlockAddError {
+  type: 'block-add'
+  conversationId: string
+  turnId: string
+  kind: 'error'
+  /** 块 id = `${turnId}:error`，与投影同源 */
+  blockId: string
+  message: string
+  source: TMErrorSource
+  detail?: string
 }
 
 /** 撤掉一个块 | 插队没被本轮领走时回滚 */

@@ -100,13 +100,9 @@ export function emitInsertBlock(conversationId: string, item: { id: string; text
       type: 'block-add',
       conversationId,
       turnId: run.turnId,
-      block: {
-        type: 'user',
-        id: item.id,
-        time: Date.now(),
-        content: item.text,
-        expandInfo: { insertFlag: true }
-      }
+      kind: 'user-insert',
+      blockId: item.id,
+      content: item.text
     })
   )
 }

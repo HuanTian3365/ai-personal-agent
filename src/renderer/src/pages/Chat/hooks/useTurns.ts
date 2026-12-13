@@ -383,15 +383,32 @@ function turnEventHandler(
         })
       }))
 
-    case 'block-add':
+    case 'block-add': {
       // 已经落库的块重放时别再塞一个
-      if (savedBlockIds?.has(event.block.id) === true) return turns
+      if (savedBlockIds?.has(event.blockId) === true) return turns
+      // 块形状归渲染层：按 kind 造
+      const block: TurnMessageBlock =
+        event.kind === 'user-insert'
+          ? {
+              type: 'user',
+              id: event.blockId,
+              content: event.content,
+              time: Date.now(),
+              expandInfo: { insertFlag: true }
+            }
+          : {
+              type: 'error',
+              id: event.blockId,
+              message: event.message,
+              source: event.source,
+              detail: event.detail
+            }
       return patchTurn(turns, event.turnId, (turn) =>
-        // 同id的块已经在列表里了就不再加一个
-        turn.items.some((block) => block.id === event.block.id)
+        turn.items.some((item) => item.id === block.id)
           ? turn
-          : { ...turn, items: [...turn.items, event.block] }
+          : { ...turn, items: [...turn.items, block] }
       )
+    }
 
     case 'block-remove':
       return patchTurn(turns, event.turnId, (turn) => ({

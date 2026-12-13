@@ -1,6 +1,5 @@
 import type { AETurnEnd, AgentEvent } from '@shared/types/agentEvent'
-import type { TurnMessageBlock } from '@shared/types/message'
-import type { MessageEventSend } from '@shared/types/message'
+import type { MessageEventSend, TMErrorSource } from '@shared/types/message'
 
 interface Result {
   title: (title: string) => void
@@ -12,7 +11,10 @@ interface Result {
     usageIncomplete?: boolean,
     error?: AETurnEnd['error']
   ) => void
-  blockAdd: (turnId: string, block: TurnMessageBlock) => void
+  blockAddError: (
+    turnId: string,
+    err: { message: string; source: TMErrorSource; detail?: string }
+  ) => void
   reasoningStart: (turnId: string, blockId: string) => void
   reasoningDelta: (turnId: string, blockId: string, text: string) => void
   reasoningEnd: (turnId: string, blockId: string) => void
@@ -58,8 +60,20 @@ export default function createEmitter(
         endTime: Date.now()
       }),
     /** 一次性块,应对一些特殊消息 */
-    blockAdd: (turnId: string, block: TurnMessageBlock) =>
-      emit({ type: 'block-add', conversationId, turnId, block }),
+    blockAddError: (
+      turnId: string,
+      err: { message: string; source: TMErrorSource; detail?: string }
+    ) =>
+      emit({
+        type: 'block-add',
+        conversationId,
+        turnId,
+        kind: 'error',
+        blockId: `${turnId}:error`,
+        message: err.message,
+        source: err.source,
+        detail: err.detail
+      }),
     /** 开始思考 */
     reasoningStart: (turnId: string, blockId: string) =>
       emit({ type: 'reasoning-start', conversationId, turnId, blockId }),

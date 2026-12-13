@@ -103,7 +103,7 @@ export async function sendMessage({
       source: 'model',
       detail: err instanceof Error ? err.message : String(err)
     }
-    emitter.blockAdd(messageId, errBlock)
+    emitter.blockAddError(messageId, errBlock)
     // 结束本轮（失败就是失败，不再报「已完成」），error 一起落 hy_turn
     emitter.turnEnd(messageId, 'error', turnUsage, undefined, errBlock)
     throw err
@@ -205,7 +205,7 @@ export async function sendMessage({
         source: 'ipc',
         detail: err instanceof Error ? err.message : String(err)
       }
-      emitter.blockAdd(messageId, abortError)
+      emitter.blockAddError(messageId, abortError)
     }
     // pending=true 表示中断时正有内容在流式输出、这次调用没落盘 → 它的 usage 拿不到，本轮用量不完整
     emitter.turnEnd(messageId, 'aborted', turnUsage, pending, abortError)

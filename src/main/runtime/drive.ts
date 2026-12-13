@@ -167,7 +167,16 @@ async function drive(conversationId: string, controller: AbortController): Promi
             source: 'ipc' as const,
             detail: err instanceof Error ? err.message : String(err)
           }
-          emit({ type: 'block-add', conversationId, turnId: next.id, block: errBlock })
+          emit({
+            type: 'block-add',
+            conversationId,
+            turnId: next.id,
+            kind: 'error',
+            blockId: `${next.id}:error`,
+            message: errBlock.message,
+            source: errBlock.source,
+            detail: errBlock.detail
+          })
           emit({
             type: 'turn-end',
             conversationId,
