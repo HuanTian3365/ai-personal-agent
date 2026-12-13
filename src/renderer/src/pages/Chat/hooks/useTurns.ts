@@ -332,7 +332,7 @@ function turnEventHandler(
   /** 已经落库的块ID | 这些块内容已完整 增量事件不再追加 */
   savedBlockIds?: Set<string>
 ): TurnMessage[] {
-  console.log('[TurnEvent]:', event)
+  console.log('[DEBUG-TurnEvent]:', event)
   switch (event.type) {
     case 'turn-start': {
       // 事件给出的轮是否在本地
