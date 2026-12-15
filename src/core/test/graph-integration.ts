@@ -5,9 +5,7 @@
  * 都按预期工作，且工具往返的消息正确落库。不调真实模型，不产生费用。
  *
  * 跑法：
- *   $env:ELECTRON_RUN_AS_NODE = "1"
- *   node_modules/electron/dist/electron.exe node_modules/tsx/dist/cli.mjs src/core/test/graph-integration.ts
- *   Remove-Item Env:\ELECTRON_RUN_AS_NODE
+ *   pnpm test:electron src/core/test/graph-integration.ts
  */
 import BetterSqlite3 from 'better-sqlite3'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
@@ -161,13 +159,13 @@ async function main(): Promise<void> {
   const messages = (state.values.messages ?? []) as BaseMessage[]
   check('getState 拿到 4 条', messages.length === 4, `实际 ${messages.length}`)
   check(
-    '每条都有 hyField',
-    messages.every((item) => item.hyField !== undefined)
+    '每条都有 HYMessage',
+    messages.every((item) => item.HYMessage !== undefined)
   )
   check(
-    'hyField.seq 与库里一致',
-    messages.map((item) => item.hyField?.seq).join(',') === '1,2,3,4',
-    messages.map((item) => item.hyField?.seq).join(',')
+    'HYMessage.seq 与库里一致',
+    messages.map((item) => item.HYMessage?.seq).join(',') === '1,2,3,4',
+    messages.map((item) => item.HYMessage?.seq).join(',')
   )
   check(
     '最后一条是最终回复',
@@ -201,7 +199,7 @@ async function main(): Promise<void> {
     id: 'ai-aborted',
     additional_kwargs: { status: 'aborted' }
   })
-  aborted.hyCustom = { aborted: true }
+  aborted.HYEMessageCustom = { aborted: true }
   await graph2.updateState(config, { messages: [aborted] })
 
   const rows3 = database
@@ -231,7 +229,10 @@ async function main(): Promise<void> {
   const stateAfter = await graph2.getState(config)
   const messagesAfter = (stateAfter.values.messages ?? []) as BaseMessage[]
   check('getState 7 条', messagesAfter.length === 7, `实际 ${messagesAfter.length}`)
-  check('最后一条 hyCustom.aborted 可读', messagesAfter[6].hyCustom?.aborted === true)
+  check(
+    '最后一条 HYEMessageCustom.aborted 可读',
+    messagesAfter[6].HYEMessageCustom?.aborted === true
+  )
 
   console.log('\n[6] 体积对比')
   const bytes = database

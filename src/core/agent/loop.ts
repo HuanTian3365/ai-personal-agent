@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { AIMessage } from '@langchain/core/messages'
 import { ChatMessage } from '@langchain/core/messages'
+import { HumanMessage } from '@langchain/core/messages'
 import { ToolMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
+import { getInsertSource } from '@core/graph/nodes'
 import { parseContent, parseReasoning } from '@core/message/parseStream'
+import { addUsage } from '@core/utils/usage'
 import { getConversationTitle } from './title'
-import type { MessageEventSend } from '@shared/types/messageService'
+import type { MessageEventSend } from '@shared/types/message'
 import type { AgentEvent } from '@shared/types/agentEvent'
-import { init, initBlockState } from './init'
+import type { MessageUsage, TMError } from '@shared/types/message'
+import { init, initBlockState, initUsage } from './init'
 import type { BlockState, InitResult } from './init'
 import createEmitter from './emitter'
 
@@ -32,7 +36,7 @@ export async function sendMessage({
 }: Props): Promise<void> {
   /** ====================  初始化  ==================== */
   // 初始化依赖数据
-  const { model, loopConfig, isAborted, historyMessage, userMessage }: InitResult = await init({
+  const { model, loopConfig, isAborted, userMessage }: InitResult = await init({
     conversationId,
     signal,
     message,
@@ -40,15 +44,16 @@ export async function sendMessage({
   })
   // 注册事件机
   const emitter = createEmitter(emit, conversationId)
-  // 初始化标题
-  getConversationTitle(historyMessage.length === 0, conversationId, userMessage, emitter.title)
+  // 生成标题 | 判据由它自己读库里的 title 是否为空,不看有没有历史
+  getConversationTitle(conversationId, userMessage, emitter.title, signal)
   // 启动轮
   emitter.turnStart(messageId, message)
 
   // 当前消息信息 | 换调用时整体替换成新状态
-  // id=轮中消息的ID(不是轮ID) usage=只在收尾块上出现 攒着给assistant-end
-  // reasoning/replying=已流出内容 服务于emitAborted回填 只在换调用时清
+  // id=轮中消息的ID(不是轮ID) reasoning/replying=已流出内容 服务于emitAborted回填 只在换调用时清
   let blockState: BlockState = initBlockState()
+  // 本轮用量 | 一次模型调用累加一次 不跟块状态走 否则换调用时会被清掉
+  let turnUsage: MessageUsage = initUsage()
 
   /** 当前正在调用ToolMessage的id(发起调用) */
   const toolArgsSent = new Set<string>()
@@ -81,62 +86,76 @@ export async function sendMessage({
       }
     }
 
-    // 存在正在输出的消息且它还没落地 | 必须在closeBlock前算 closeBlock会清掉id
-    const pending = blockState.id !== undefined && !savedBlocks.has(blockState.id)
-    // 清除消息状态,发收尾事件
-    closeBlock()
-    // 数据走完但用户已点停止
-    if (isAborted()) {
-      await emitAborted(pending)
-      return
-    }
+    // 流跑完：先做统一收尾（算半截消息、关块、中断则落库），中断就到此为止
+    if (await settleAttempt()) return
     // 结束本轮
-    emitter.turnEnd(messageId, 'done', blockState.usage)
+    emitter.turnEnd(messageId, 'done', turnUsage)
   } catch (err) {
-    // 存在正在输出的消息且它还没落地 | 必须在closeBlock前算 closeBlock会清掉id
-    const pending = blockState.id !== undefined && !savedBlocks.has(blockState.id)
-    // 清除消息状态,发收尾事件
-    closeBlock()
-    // 用户在loop时点击停止导致报错
-    if (isAborted()) {
-      await emitAborted(pending)
-      return
-    }
+    // 抛错时同样先做统一收尾：用户点了停止导致的报错按中断处理
+    if (await settleAttempt()) return
 
     // 真错误,即非停止错误,可能来源于模型或者其他奇怪的地方
-    emitter.blockAdd(messageId, {
+    // 固定 id 与投影同源（${turnId}:error），重放时不会并排两条
+    const errBlock: TMError = {
       type: 'error',
-      id: randomUUID(),
-      message: err instanceof Error ? err.message : String(err),
-      source: 'model'
-    })
-    // 结束本轮
-    emitter.turnEnd(messageId, 'done', blockState.usage)
+      id: `${messageId}:error`,
+      message: '模型调用失败，请稍后重试或检查模型配置',
+      source: 'model',
+      detail: err instanceof Error ? err.message : String(err)
+    }
+    emitter.blockAddError(messageId, errBlock)
+    // 结束本轮（失败就是失败，不再报「已完成」），error 一起落 hy_turn
+    emitter.turnEnd(messageId, 'error', turnUsage, undefined, errBlock)
     throw err
   }
 
   /** ====================  辅助函数  ==================== */
 
   /**
+   * 本轮统一收尾：正常结束和抛错两条路径都走这里，避免各写一遍中断收尾
+   *
+   * 1. 先算「有没有正在流式输出、还没落盘的半截消息」（必须在 closeBlock 前算，它会清掉 id）
+   * 2. 关块、发收尾事件
+   * 3. 若用户已点停止，交给 emitAborted 落库并返回 true，调用方直接结束
+   *
+   * @returns true 表示已按中断收尾，调用方不该再发 turn-end；false 表示正常/报错路径继续
+   */
+  async function settleAttempt(): Promise<boolean> {
+    const pending = blockState.id !== undefined && !savedBlocks.has(blockState.id)
+    closeBlock()
+    if (!isAborted()) return false
+    await emitAborted(pending)
+    return true
+  }
+
+  /**
    * 中断事件处理
    *
-   * 内容已经落进checkpoint时(比如中断发生在工具执行期间)只补一条空消息打上aborted标记,防止重复落地
-   * 当块还没拼成消息就中断时,checkpoint没有落当前进度(它只在块拼成完整消息时才落 这里只是拼到一半的消息),所以这里直接把当前进度给落进去
+   * 内容已经落进checkpoint时(比如中断发生在工具执行期间)不再补消息，只补必要的 ToolMessage 与 tips
+   * 当块还没拼成消息就中断时,checkpoint没有落当前进度,这里把内存里的半截内容补写进 AI 消息
    *
    * @param pending 中断时这次调用还在流式输出,且没落盘->半截内容只存在内存里,要补写
    */
   async function emitAborted(pending: boolean): Promise<void> {
-    const aborted = new AIMessage({
-      content: pending ? blockState.replying : '',
-      additional_kwargs: {
-        // reasoning_content是provider格式 原样留在这里
-        ...(pending && blockState.reasoning !== ''
-          ? { reasoning_content: blockState.reasoning }
-          : {})
-      }
-    })
-    // 中断标记是业务字段 走hy_custom 跟消息一起落进hy_message
-    aborted.hyCustom = { aborted: true }
+    // 只有半截内容还没落盘时才补一条 AI 消息把内容接住。
+    // 内容已落盘(pending=false，比如中断发生在工具执行期间)就什么都不补：
+    // 再补一条 content 为空的 AIMessage 会进 checkpoint 并在下一轮发给 provider，严格实现会 400。
+    // 中断语义由下面的 tips 文本 + 轮表 status=aborted 承载，不再依赖空 assistant 上的标记。
+    /** 中断收尾写库失败时的错误 | 一起落 hy_turn.error */
+    let abortError: TMError | undefined
+    const abortedMessages: AIMessage[] = []
+    if (pending) {
+      const message = new AIMessage({
+        content: blockState.replying,
+        additional_kwargs: {
+          // reasoning_content是provider格式 原样留在这里
+          ...(blockState.reasoning === '' ? {} : { reasoning_content: blockState.reasoning })
+        }
+      })
+      // 中断标记是业务字段 走hy_custom 跟消息一起落进hy_message
+      message.HYEMessageCustom = { aborted: true }
+      abortedMessages.push(message)
+    }
 
     // 已经发起,但没等到结果的工具调用各补一条error的ToolMessage
     // 否则checkpoint里会留下孤立的tool_calls下一轮请求会被严格实现的provider拒绝
@@ -151,25 +170,45 @@ export async function sendMessage({
         })
       )
     }
+    // 已经点过插入、显示在界面上的消息：中断时它们属于这一轮，要落库
+    // 还留在排队列表里的 next-turn 不在这里（它们继续排队）
+    const inserts = (getInsertSource(conversationId)?.takeAll() ?? []).map((item) => {
+      const message = new HumanMessage({ content: item.text, id: item.id })
+      message.HYEMessageCustom = { insertFlag: true }
+      return message
+    })
+
     // 中断说明走 tips | ChatMessage(role:user) 不占 system 层级 不会覆盖人格
-    // 落库后跟 aborted 标记一起进 checkpoint 下一轮模型能看到 界面也投影成 tips 块
+    // 落库后进 checkpoint 下一轮模型能看到 界面也投影成 tips 块
     const tips = new ChatMessage({
       id: randomUUID(),
       role: 'user',
       content: '（用户中断了上一轮对话，该条回复的内容不是完整内容）'
     })
-    tips.hyCustom = { tipsIsHide: true }
+    tips.HYEMessageCustom = { tipsIsHide: true }
 
     try {
-      // 顺序必须是 先补齐的 ToolMessage 再 aborted 标记 最后 tips 反过来就对不上了
+      // 顺序：补齐的 ToolMessage -> 半截 AI 消息 -> 插队消息 -> tips
+      // 投影出来就是「半截思考/正文 -> 插队内容 -> 停止提示」
       await model.updateState(
         { configurable: loopConfig.configurable },
-        { messages: [...orphans, aborted, tips] }
+        { messages: [...orphans, ...abortedMessages, ...inserts, tips] }
       )
     } catch (err) {
-      console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)
+      // 不能只打日志：这批补丁缺失时 checkpoint 会留下孤立的 tool_calls，
+      // 下一轮请求会被严格实现的 provider 直接拒绝，而用户只看到「已中断」。
+      // 升级成界面上的 error 块，并明确告知下一步怎么办。
+      abortError = {
+        type: 'error',
+        id: `${messageId}:error`,
+        message: '中断收尾数据保存失败，本对话继续发送可能失败，建议新建对话。',
+        source: 'ipc',
+        detail: err instanceof Error ? err.message : String(err)
+      }
+      emitter.blockAddError(messageId, abortError)
     }
-    emitter.turnEnd(messageId, 'aborted', blockState.usage)
+    // pending=true 表示中断时正有内容在流式输出、这次调用没落盘 → 它的 usage 拿不到，本轮用量不完整
+    emitter.turnEnd(messageId, 'aborted', turnUsage, pending, abortError)
   }
 
   /** 清除当前消息状态,发它对应的end事件 */
@@ -201,6 +240,9 @@ export async function sendMessage({
     if (messageChunk === undefined) return
     // 排除工具消息,工具链路由updates驱动,这里放进来会误判成新消息而换块
     if (messageChunk.type === 'tool') return
+    // 排除插队进来的用户消息(插队消息也会走流): 它在点插队时已经推过一块了
+    // 放进来会被当成模型正文 界面上就会把用户的话重复渲染一遍
+    if (messageChunk.type === 'human') return
 
     // 这条块的消息ID与当前不一致时 视为上条消息结束了 整体换新状态
     if (messageChunk.id !== undefined && messageChunk.id !== blockState.id) {
@@ -281,7 +323,9 @@ export async function sendMessage({
         // 标记这次模型调用已经写进checkpoint了,好让中断时判断要不要补写内容
         // 顺带记用量:同一条消息可能重复投递,只在首次见到时加,否则会翻倍
         if (block.type === 'ai' && block.id !== undefined) {
-          if (!savedBlocks.has(block.id)) addUsage((block as AIMessage).usage_metadata)
+          if (!savedBlocks.has(block.id)) {
+            turnUsage = addUsage(turnUsage, (block as AIMessage).usage_metadata)
+          }
           savedBlocks.add(block.id)
         }
 
@@ -290,18 +334,6 @@ export async function sendMessage({
       }
     }
 
-    /** 累加一次模型调用的用量 | 只用 usage_metadata */
-    function addUsage(usage: AIMessage['usage_metadata']): void {
-      if (usage === undefined) return
-      const details = usage.input_token_details
-      blockState.usage = {
-        inputTokens: blockState.usage.inputTokens + usage.input_tokens,
-        outputTokens: blockState.usage.outputTokens + usage.output_tokens,
-        cacheReadTokens: blockState.usage.cacheReadTokens + (details?.cache_read ?? 0),
-        cacheWriteTokens: blockState.usage.cacheWriteTokens + (details?.cache_creation ?? 0),
-        totalTokens: blockState.usage.totalTokens + usage.total_tokens
-      }
-    }
     /**
      * 工具事件监听
      *

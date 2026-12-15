@@ -1,14 +1,15 @@
 import { Message, MessageContent, MessageFooter } from '@renderer/components/ui/message'
-import type { MUser } from '@shared/types/message'
+import type { TMUser } from '@shared/types/message'
 import { Bubble, BubbleContent } from '@renderer/components/ui/bubble'
 import { Button } from '@renderer/components/ui/button'
 import { CopyIcon } from 'lucide-react'
-import { formatClock } from '@renderer/lib/format'
+import { cn } from 'cn'
+import { formatClock } from '@renderer/utils/format'
 import { copyText } from '@renderer/lib/copy'
-import { cn } from '@renderer/lib/utils'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
-  context: MUser
+  context: TMUser
   isLast?: boolean
 }
 
@@ -29,7 +30,8 @@ export default function MessageBlockUser({ context, isLast }: Props): React.JSX.
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Copy"
+            aria-label="复制"
+            data-action={UI_ACTIONS.messageCopy.name}
             onClick={() => {
               copyText(context.content || '')
             }}

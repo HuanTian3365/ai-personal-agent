@@ -5,9 +5,7 @@
  * ToolMessage 的 metadata.versions）就是不可逆的数据损失，必须逐字段验。
  *
  * 跑法（better-sqlite3 是 Electron ABI 编译的，纯 Node 加载会崩）：
- *   $env:ELECTRON_RUN_AS_NODE = "1"
- *   node_modules/electron/dist/electron.exe node_modules/tsx/dist/cli.mjs src/core/test/checkpoint-roundtrip.ts
- *   Remove-Item Env:\ELECTRON_RUN_AS_NODE
+ *   pnpm test:electron src/core/test/checkpoint-roundtrip.ts
  */
 import BetterSqlite3 from 'better-sqlite3'
 import { AIMessage, HumanMessage, RemoveMessage, ToolMessage } from '@langchain/core/messages'
@@ -131,7 +129,7 @@ async function main(): Promise<void> {
     additional_kwargs: { status: 'aborted' }
   })
   // 业务自定义字段
-  aborted.hyCustom = { aborted: true }
+  aborted.HYEMessageCustom = { aborted: true }
 
   const originals = [human, ai, tool, aborted]
   const originalSnapshots = await Promise.all(originals.map((item) => snapshot(item)))
@@ -186,10 +184,10 @@ async function main(): Promise<void> {
     check(`第 ${index + 1} 条 ${message.type} 一致`, deepEqual(stripped, original))
   }
 
-  console.log('\n[3] hyField 行级字段')
+  console.log('\n[3] HYMessage 行级字段')
   for (let index = 0; index < loaded.length; index += 1) {
-    const field = loaded[index].hyField
-    check(`第 ${index + 1} 条有 hyField`, field !== undefined)
+    const field = loaded[index].HYMessage
+    check(`第 ${index + 1} 条有 HYMessage`, field !== undefined)
     if (field === undefined) continue
     check(`  seq = ${index + 1}`, field.seq === index + 1, `实际 ${field.seq}`)
     check('  conversationId 正确', field.conversationId === THREAD, field.conversationId)
@@ -209,28 +207,28 @@ async function main(): Promise<void> {
   }
   check(
     '用户消息 metadata.source = input',
-    loaded[0].hyField?.metadata.source === 'input',
-    String(loaded[0].hyField?.metadata.source)
+    loaded[0].HYMessage?.metadata.source === 'input',
+    String(loaded[0].HYMessage?.metadata.source)
   )
   check(
     '后续消息 metadata.source = loop',
-    loaded[1].hyField?.metadata.source === 'loop',
-    String(loaded[1].hyField?.metadata.source)
+    loaded[1].HYMessage?.metadata.source === 'loop',
+    String(loaded[1].HYMessage?.metadata.source)
   )
 
-  console.log('\n[4] hyCustom 业务字段')
+  console.log('\n[4] HYEMessageCustom 业务字段')
   check(
     'aborted 读得回来',
-    loaded[3].hyCustom?.aborted === true,
-    JSON.stringify(loaded[3].hyCustom)
+    loaded[3].HYEMessageCustom?.aborted === true,
+    JSON.stringify(loaded[3].HYEMessageCustom)
   )
   check(
-    '普通消息 hyCustom 是空对象',
-    deepEqual(loaded[0].hyCustom, {}),
-    JSON.stringify(loaded[0].hyCustom)
+    '普通消息 HYEMessageCustom 是空对象',
+    deepEqual(loaded[0].HYEMessageCustom, {}),
+    JSON.stringify(loaded[0].HYEMessageCustom)
   )
   check(
-    'hyCustom 没污染 additional_kwargs',
+    'HYEMessageCustom 没污染 additional_kwargs',
     (loaded[3].additional_kwargs as Record<string, unknown>).hy_custom === undefined &&
       loaded[3].additional_kwargs.status === 'aborted'
   )
@@ -304,11 +302,13 @@ async function main(): Promise<void> {
   check('messages 变短时抛错', threw)
 
   console.log('\n[9] 会话不存在时账本写不进去要报错')
+  // 用没落过库的消息 | 主键已统一成消息身份 复用human会先撞主键 测不到账本这条路径
+  const orphanMessage = new HumanMessage({ content: '孤儿消息', id: 'msg-orphan-1' })
   let missingThrew = false
   try {
     await saver2.put(
       { configurable: { thread_id: 'conv-not-exists' } },
-      makeCheckpoint('cp-x', [human]),
+      makeCheckpoint('cp-x', [orphanMessage]),
       makeMetadata('input', -1)
     )
   } catch (err) {
@@ -342,6 +342,35 @@ async function main(): Promise<void> {
   console.log(
     `  ${MESSAGES} 4 条共 ${size.bytes} 字节 | 平均 ${Math.round(size.bytes / 4)} 字节/条`
   )
+
+  console.log('\n[12] turn_id：有 running 轮时盖号')
+  // 新会话 + 一行 running 轮，验证 put 给新增消息盖 turn_id（计划 03 第一步核心验收点）
+  const TURN_THREAD = 'conv-turnid'
+  database.prepare(`INSERT INTO hy_conversation (id) VALUES (?)`).run(TURN_THREAD)
+  database
+    .prepare(
+      `INSERT INTO hy_turn (id, conversation_id, seq, status, start_seq, end_seq, usage, created_at, updated_at)
+       VALUES (?, ?, ?, 'running', ?, NULL, '{}', ?, ?)`
+    )
+    .run('turn-a', TURN_THREAD, 1, 1, Date.now(), Date.now())
+  await saver.put(
+    { configurable: { thread_id: TURN_THREAD } },
+    makeCheckpoint('cp-t1', [
+      new HumanMessage({ content: '第一句', id: 'tid-h1' }),
+      new AIMessage({ content: '回一句', id: 'tid-a1' })
+    ]),
+    makeMetadata('input', 0)
+  )
+  const turnState = await saver.getTuple({ configurable: { thread_id: TURN_THREAD } })
+  const turnMsgs = (turnState?.checkpoint.channel_values?.messages ?? []) as BaseMessage[]
+  check(
+    '两条都盖了 turn_id = turn-a',
+    turnMsgs.every((m) => m.HYMessage?.turnId === 'turn-a')
+  )
+  const turnCount = database
+    .prepare(`SELECT COUNT(*) AS n FROM ${MESSAGES} WHERE conversation_id = ? AND turn_id = ?`)
+    .get(TURN_THREAD, 'turn-a') as { n: number }
+  check('按轮查消息能查到 2 条', turnCount.n === 2, `实际 ${turnCount.n}`)
 
   database.close()
 

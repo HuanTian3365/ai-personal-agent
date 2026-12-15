@@ -8,7 +8,9 @@ import type {
   CheckpointTuple
 } from '@langchain/langgraph-checkpoint'
 import type BetterSqlite3 from 'better-sqlite3'
-import type { HyCustom, HyExpand, HyField } from '@shared/types/hyMessage'
+import { DDL_MESSAGE, DDL_TURN } from '@shared/table'
+import type { HYEMessageCustom, HYEMessageExpand } from '@shared/types/hyExpand'
+import type { HYMessage } from '@shared/types/hyEntity'
 
 /**
  * LangChain 消息 ⇄ 消息表的转换层 | 取代原来的 checkpoint saver
@@ -19,7 +21,11 @@ import type { HyCustom, HyExpand, HyField } from '@shared/types/hyMessage'
  * `hy_conversation.langgraph_state` 上，总体是 O(n)。
  *
  * 保留 LangChain 的消息协议：读走 `loadsTyped`、写走 `dumpsTyped`，消息内容一个字节不改。
- * 只砍掉序列化外壳里能无条件重建的部分（见 `toRow`）。
+ * 只保留序列化外壳 lc / type / id，正文全在 kwargs（见 `toRow`）。
+ * 行主键就是消息身份 `message.id`：界面块 / 队列项 / 重放查重都按它认消息。
+ *
+ * 轮归属（turn_id）在这一层统一盖：落库前查本会话当前 running 轮（hy_turn），
+ * 把它的 id 盖到所有新增消息上——不管这条消息是节点产出的、图输入的、还是 updateState 补写的。
  *
  * 三条硬约束：
  * - 消息只增不删：`RemoveMessage` 会让 messages 变短，这里显式抛错而不是静默忽略
@@ -29,12 +35,14 @@ import type { HyCustom, HyExpand, HyField } from '@shared/types/hyMessage'
 
 const MESSAGES = 'hy_message'
 const CONVERSATIONS = 'hy_conversation'
+const TURNS = 'hy_turn'
 
 /** 消息行 */
 interface MessageRow {
   id: string
   conversation_id: string
   seq: number
+  turn_id: string | null
   source_data: string
   message: string
   metadata: string
@@ -71,6 +79,8 @@ class SqliteSaver extends BaseCheckpointSaver {
   private selectLedgerStmt!: BetterSqlite3.Statement
   private updateLedgerStmt!: BetterSqlite3.Statement
   private clearMessagesStmt!: BetterSqlite3.Statement
+  private selectRunningTurnStmt!: BetterSqlite3.Statement
+  private clearTurnsStmt!: BetterSqlite3.Statement
 
   constructor(database: BetterSqlite3.Database) {
     super()
@@ -81,30 +91,21 @@ class SqliteSaver extends BaseCheckpointSaver {
   private ensureSchema(): void {
     if (this.ready) return
 
-    // 与 main/database/init/sql.ts 的 DDL 保持一致 | 那边建新库 这里兜 core 单独跑
-    this.database.exec(`
-CREATE TABLE IF NOT EXISTS ${MESSAGES} (
-  id              TEXT PRIMARY KEY,
-  conversation_id TEXT    NOT NULL,
-  seq             INTEGER NOT NULL,
-  source_data     TEXT    NOT NULL,
-  message         TEXT    NOT NULL,
-  metadata        TEXT    NOT NULL DEFAULT '{}',
-  expand          TEXT    NOT NULL DEFAULT '{}',
-  created_at      BIGINT  NOT NULL,
-  UNIQUE (conversation_id, seq)
-);`)
+    // 表结构只有一份 在 @shared/table.ts | main 建新库 这里兜 core 单独跑(pnpm test)
+    // core 也要用 hy_turn(查 running 轮盖 turn_id)，所以两张都建
+    this.database.exec(DDL_MESSAGE)
+    this.database.exec(DDL_TURN)
 
     this.countStmt = this.database.prepare(
       `SELECT COUNT(*) AS n FROM ${MESSAGES} WHERE conversation_id = ?`
     )
     this.insertStmt = this.database.prepare(
       `INSERT INTO ${MESSAGES}
-       (id, conversation_id, seq, source_data, message, metadata, expand, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, conversation_id, seq, turn_id, source_data, message, metadata, expand, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     this.selectMessagesStmt = this.database.prepare(
-      `SELECT id, conversation_id, seq, source_data, message, metadata, expand, created_at
+      `SELECT id, conversation_id, seq, turn_id, source_data, message, metadata, expand, created_at
        FROM ${MESSAGES} WHERE conversation_id = ? ORDER BY seq ASC`
     )
     this.selectLedgerStmt = this.database.prepare(
@@ -116,6 +117,10 @@ CREATE TABLE IF NOT EXISTS ${MESSAGES} (
     this.clearMessagesStmt = this.database.prepare(
       `DELETE FROM ${MESSAGES} WHERE conversation_id = ?`
     )
+    this.selectRunningTurnStmt = this.database.prepare(
+      `SELECT id FROM ${TURNS} WHERE conversation_id = ? AND status = 'running' ORDER BY seq DESC LIMIT 1`
+    )
+    this.clearTurnsStmt = this.database.prepare(`DELETE FROM ${TURNS} WHERE conversation_id = ?`)
 
     this.ready = true
   }
@@ -164,9 +169,19 @@ CREATE TABLE IF NOT EXISTS ${MESSAGES} (
     }
     const added = messages.slice(stored.n)
 
+    // 本会话当前 running 轮 id | 所有新增消息都盖成它的 turn_id（轮 id = 该轮首条用户消息 id）
+    // 正常每轮由 main 开轮时写一行 running；查不到说明这轮没开或有残留，记日志兜底
+    const runningTurn = this.selectRunningTurnStmt.get(threadId) as { id: string } | undefined
+    const turnId = runningTurn?.id ?? null
+    if (turnId === null && added.length > 0) {
+      console.warn(`[checkpoint] 会话 ${threadId} 落库时没有 running 轮，turn_id 将写空`)
+    }
+
     // 先序列化（async），再同步写事务 | better-sqlite3 的事务不能跨 await
     const now = Date.now()
-    const rows = await Promise.all(added.map((message) => this.toRow(message, metadata, now)))
+    const rows = await Promise.all(
+      added.map((message) => this.toRow(message, metadata, now, turnId))
+    )
 
     // 账本：摘掉 messages 再序列化，否则白序列化全量历史
     const channelValues = { ...(prepared.channel_values ?? {}) }
@@ -266,27 +281,38 @@ CREATE TABLE IF NOT EXISTS ${MESSAGES} (
     // 不写库
   }
 
-  /** 删会话 | 连带删消息 消息只增不删是指会话内部 */
+  /** 删会话 | 连带删消息与轮 消息只增不删是指会话内部 */
   async deleteThread(threadId: string): Promise<void> {
     this.ensureSchema()
     const remove = this.database.transaction(() => {
       this.clearMessagesStmt.run(threadId)
+      this.clearTurnsStmt.run(threadId)
       this.updateLedgerStmt.run(EMPTY_LEDGER, threadId)
     })
     remove()
   }
 
+  /** 按会话取轮表的 id、状态与错误 | 投影用，只读 */
+  listTurns(conversationId: string): { id: string; status: string; error: string | null }[] {
+    this.ensureSchema()
+    return this.database
+      .prepare(`SELECT id, status, error FROM ${TURNS} WHERE conversation_id = ? ORDER BY seq ASC`)
+      .all(conversationId) as { id: string; status: string; error: string | null }[]
+  }
+
   /**
    * 消息 -> 行
    *
-   * 砍掉序列化外壳里能无条件重建的部分（lc / type / id），其余原样保留。
-   * hy_custom 塞进 kwargs 跟着正文走；hyField 是行级信息 不序列化。
+   * 外壳只留 lc / type / id，正文全在 kwargs。
+   * hy_custom 塞进 kwargs 跟着正文走；HYMessage 是行级信息 不序列化。
+   * turn_id 是行级列，单独传进来（见 put 里的 running 轮查询）。
    */
   private async toRow(
     message: BaseMessage,
     metadata: CheckpointMetadata,
-    now: number
-  ): Promise<{ id: string; rest: [string, string, string, string, number] }> {
+    now: number,
+    turnId: string | null
+  ): Promise<{ id: string; rest: [string | null, string, string, string, string, number] }> {
     const [, serialized] = await this.serde.dumpsTyped(message)
     const text = typeof serialized === 'string' ? serialized : new TextDecoder().decode(serialized)
     const outer = JSON.parse(text) as {
@@ -299,14 +325,19 @@ CREATE TABLE IF NOT EXISTS ${MESSAGES} (
     const sourceData = { lc: outer.lc, type: outer.type, id: outer.id }
     const kwargs = { ...(outer.kwargs ?? {}) }
     // 只挂我们自己写进去的字段 provider 写的一律原样不动
-    const custom = message.hyCustom
+    const custom = message.HYEMessageCustom
     if (custom !== undefined && Object.keys(custom).length > 0) kwargs.hy_custom = custom
 
-    const expand: HyExpand = { status: 'message' }
+    const expand: HYEMessageExpand = { status: 'message' }
+
+    // 主键用消息自己的id: 界面块.队列项.重放查重都按它认消息 另生成一个就是同一条消息两套身份
+    // 没有id的消息(部分provider.流式拼接)才现生成 只补空不覆盖
+    const rowId = message.id === undefined || message.id === '' ? randomUUID() : message.id
 
     return {
-      id: randomUUID(),
+      id: rowId,
       rest: [
+        turnId,
         JSON.stringify(sourceData),
         JSON.stringify(kwargs),
         JSON.stringify(metadata),
@@ -334,18 +365,19 @@ CREATE TABLE IF NOT EXISTS ${MESSAGES} (
    * 所以必须在这里手动挂回。反过来 dumpsTyped 也不会把它带进 payload | 发给模型天然不泄漏。
    */
   private attach(message: BaseMessage, row: MessageRow): void {
-    const kwargs = JSON.parse(row.message) as { hy_custom?: HyCustom }
-    const field: HyField = {
+    const kwargs = JSON.parse(row.message) as { hy_custom?: HYEMessageCustom }
+    const field: HYMessage = {
       id: row.id,
       conversationId: row.conversation_id,
       seq: row.seq,
+      turnId: row.turn_id,
       sourceData: JSON.parse(row.source_data) as Record<string, unknown>,
       metadata: JSON.parse(row.metadata) as CheckpointMetadata,
-      expand: JSON.parse(row.expand) as HyExpand,
+      expand: JSON.parse(row.expand) as HYEMessageExpand,
       createdAt: row.created_at
     }
-    message.hyField = field
-    message.hyCustom = kwargs.hy_custom ?? {}
+    message.HYMessage = field
+    message.HYEMessageCustom = kwargs.hy_custom ?? {}
   }
 }
 

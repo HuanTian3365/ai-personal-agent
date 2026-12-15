@@ -1,32 +1,87 @@
-import type { Conversation, Group, Workspace } from '@shared/types/conversation'
-import type { CreateGroupInput } from '@shared/types/conversationService'
+import type {
+  ConversationArchiveFun,
+  ConversationEnsureFun,
+  ConversationForkFun,
+  ConversationInfoFun,
+  ConversationListFun,
+  ConversationPinFun,
+  ConversationReadExpandFun,
+  ConversationReadTitleFun,
+  ConversationReorderFun,
+  ConversationUpdateExpandFun,
+  ConversationUpdateTitleFun,
+  GroupCreateFun,
+  GroupDeleteFun,
+  GroupExpandFun,
+  GroupListFun,
+  GroupRenameFun,
+  GroupReorderFun,
+  MessageExistsFun,
+  TurnAbortStaleFun,
+  TurnCloseFun,
+  TurnOpenFun,
+  WorkspaceListFun,
+  WorkspaceUpdateViewFun
+} from '@shared/types/storageContract'
 
 /**
  * 存储层唯一对外契约。
  * 上层只依赖这个接口，将来换 Postgres 只换实现，调用方一行不动。
+ *
+ * 方法名一律归属前置: 域 + 动作 | 签名一律引用 storageContract 里的 xxxFun
+ * 业务失败走 Result 不throw | 意外异常由实现内部兜成 Result
+ * 初始化阶段的门卫(getRepository/getDatabase未初始化)不在此列 那是配置错误
  */
 export interface DatabaseRepository {
-  /** 列出所有工作区（第一层） */
-  listWorkspaces(): Promise<Workspace[]>
-  /** 列出所有分组（第二层） */
-  listGroups(): Promise<Group[]>
+  /** ====================  工作区  ==================== */
+  /** 列出所有工作区 */
+  workspaceList: WorkspaceListFun
+  /** 改视图偏好（排序方式 / 归档筛选） */
+  workspaceUpdateView: WorkspaceUpdateViewFun
+  /** ====================  分组  ==================== */
+  /** 列出所有分组 */
+  groupList: GroupListFun
+  /** 新建分组 */
+  groupCreate: GroupCreateFun
   /** 设置分组展开状态 */
-  setGroupOpen(id: string, open: boolean): Promise<void>
-  /** 全部对话（第三层），按组内手动顺序返回 */
-  listConversations(): Promise<Conversation[]>
-  /** groupId 为 null 表示未分组，落在缺省工作区的默认分组里 */
-  createConversation(groupId: string | null): Promise<Conversation>
-  /** 更新对话标题 */
-  updateConversationTitle(id: string, title: string): Promise<void>
+  groupExpand: GroupExpandFun
+  /** 删除分组 */
+  groupDelete: GroupDeleteFun
+  /** 重命名分组 */
+  groupRename: GroupRenameFun
+  /** 重排分组顺序 | 按显示顺序整段重写 sort_index */
+  groupReorder: GroupReorderFun
+  /** ====================  会话  ==================== */
+  /** 全部对话，按组内手动顺序返回 */
+  conversationList: ConversationListFun
+  /** 确保会话存在 | 草稿态发送时补建，已存在则不动 */
+  conversationEnsure: ConversationEnsureFun
+  /** 置顶 / 取消置顶 | 顺带把 sort_index 提到组内最大 落对应段最前 */
+  conversationPin: ConversationPinFun
+  /** 组内重排 | 按显示顺序整段重写 sort_index */
+  conversationReorder: ConversationReorderFun
+  /** 归档一条对话 | 只写 archived_flag，不动 sort_index */
+  conversationArchive: ConversationArchiveFun
+  /** 分叉：整条会话复制成一条新会话 */
+  conversationFork: ConversationForkFun
+  /** 更新对话标题 | 标题生成后由core回写 */
+  conversationUpdateTitle: ConversationUpdateTitleFun
   /** 获取对话信息 */
-  getConversation(id: string): Promise<Conversation | null>
-
-  /** ====================  新的实现  ==================== */
-  /**
-   * 新建分组。规则：
-   * 1. 带 path：必须存在且是目录，落库前 realpath 规范化；同目录已登记则返回已有记录
-   * 2. 不带 path：title 必填（trim 后非空）
-   * 3. title 留空且带 path：取目录名
-   */
-  createGroup(input: CreateGroupInput): Promise<Group>
+  conversationInfo: ConversationInfoFun
+  /** 只读标题一列 | 标题生成靠它判空 core用 */
+  conversationReadTitle: ConversationReadTitleFun
+  /** 读会话扩展信息 */
+  conversationReadExpand: ConversationReadExpandFun
+  /** 按职责合并写会话扩展信息 | 只覆盖 scope 这一层 */
+  conversationUpdateExpand: ConversationUpdateExpandFun
+  /** ====================  消息  ==================== */
+  /** 这条消息是否已经落库 | 队列判重用(发过的排队项按 id 认回) */
+  messageExists: MessageExistsFun
+  /** ====================  轮  ==================== */
+  /** 开一轮 | main 驱动每轮开始调 */
+  turnOpen: TurnOpenFun
+  /** 关一轮 | main 收到 turn-end 时调 */
+  turnClose: TurnCloseFun
+  /** 崩溃修复 | main 启动时把残留的 running 轮判成中断 */
+  turnAbortStale: TurnAbortStaleFun
 }

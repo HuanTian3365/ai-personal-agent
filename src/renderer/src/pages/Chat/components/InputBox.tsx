@@ -14,28 +14,52 @@ import {
   InputGroupAddon,
   InputGroupButton
 } from '@renderer/components/ui/input-group'
-import type { MessageEventSend } from '@shared/types/messageService'
+import type { MessageEventSend } from '@shared/types/message'
 import { ChevronDownIcon, ArrowUpIcon, Square } from 'lucide-react'
 import { useState } from 'react'
+import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 interface Props {
   /** 生成状态 true:她正在回复 false:等待输入 */
   isSending: boolean
+  /** 禁用输入 | 已归档的会话用，不能发也不能排 */
+  disabled?: boolean
   onSend: (message: MessageEventSend) => Promise<boolean>
+  /** 生成中且有内容时交给排队 */
+  onQueue: (text: string) => void
   onAbort: () => void
 }
 
-export default function InputBox({ isSending, onSend, onAbort }: Props): React.JSX.Element {
+export default function InputBox({
+  isSending,
+  disabled = false,
+  onSend,
+  onQueue,
+  onAbort
+}: Props): React.JSX.Element {
   /** 用户输入内容 */
   const [text, setText] = useState('')
   /** 是否有输入 */
   const hasInput = text.trim().length > 0
-  /** 点击行为：等待输入时是发送，生成中一律是停止 */
+  /**
+   * 点击行为
+   *
+   * 输入状态: 无内容禁用 | 有内容发送
+   * 生成状态: 无内容中断 | 有内容排队
+   */
   async function handleAction(): Promise<void> {
-    // 生成中：按钮就是停止，输入框里的内容原样留着（排队还没做）
+    // 已归档的会话一条都不许发：界面上按钮和输入框已经禁了 这里兜一道
+    if (disabled) return
+    // 生成中 -> 有内容排队 | 无内容中断
     if (isSending) {
-      onAbort()
+      if (!hasInput) {
+        onAbort()
+        return
+      }
+      onQueue(text)
+      setText('')
       return
     }
+    // 等待输入 -> 发送
     const pending = text
     if (pending.trim() === '') return
     setText('')
@@ -46,29 +70,30 @@ export default function InputBox({ isSending, onSend, onAbort }: Props): React.J
 
   /**
    * 排队:默认未展开,只有一条消息就显示,多条就显示x条排队中
-   *
    */
 
   return (
     <div>
-      <InputGroup>
+      <InputGroup data-role={UI_ROLES.composerPanel}>
         {/* 输入框 */}
         <InputGroupTextarea
           value={text}
+          disabled={disabled}
+          aria-label="输入消息"
           onChange={(e) => {
             setText(e.target.value)
           }}
           onKeyDown={(e) => {
-            // 回车发送、Shift+Enter 换行。isComposing 是输入法组字中的回车（选词），不能当发送；
-            // 生成中不接回车：那时按钮是「停止」，敲个回车就中断太容易误触
+            // 回车发送 | Shift+Enter 换行 | isComposing 是输入法组字中的回车(选词) 不能当发送
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              // 生成中不接回车：那时回车等于中断，太容易误触
-              if (isSending) return
+              if (disabled) return
+              // 生成中空输入不接回车: 那时回车等于中断 太容易误触 | 有内容才放行去排队
+              if (isSending && !hasInput) return
               e.preventDefault()
               void handleAction()
             }
           }}
-          placeholder="请输入你的内容......"
+          placeholder={disabled ? '该会话已归档，恢复后才能继续对话' : '请输入你的内容......'}
         />
         {/* 底部扩展 */}
         <InputGroupAddon align="block-end">
@@ -76,7 +101,10 @@ export default function InputBox({ isSending, onSend, onAbort }: Props): React.J
           TODO: 先占位,后期实现
           */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<InputGroupButton size="sm" />}>
+            <DropdownMenuTrigger
+              data-action={UI_ACTIONS.composerModelOpen.name}
+              render={<InputGroupButton size="sm" />}
+            >
               GPT-5
               <ChevronDownIcon />
             </DropdownMenuTrigger>
@@ -84,10 +112,20 @@ export default function InputBox({ isSending, onSend, onAbort }: Props): React.J
               <DropdownMenuRadioGroup>
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>OpenAI</DropdownMenuLabel>
-                  <DropdownMenuRadioItem value="gpt-5" closeOnClick>
+                  <DropdownMenuRadioItem
+                    value="gpt-5"
+                    data-action={UI_ACTIONS.composerModelSelect.name}
+                    data-hy-model="gpt-5"
+                    closeOnClick
+                  >
                     GPT-5
                   </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="gpt-5-mini" closeOnClick>
+                  <DropdownMenuRadioItem
+                    value="gpt-5-mini"
+                    data-action={UI_ACTIONS.composerModelSelect.name}
+                    data-hy-model="gpt-5-mini"
+                    closeOnClick
+                  >
                     GPT-5 mini
                   </DropdownMenuRadioItem>
                 </DropdownMenuGroup>
@@ -98,33 +136,55 @@ export default function InputBox({ isSending, onSend, onAbort }: Props): React.J
           TODO: 先占位,后期实现
           */}
           <DropdownMenu>
-            <DropdownMenuTrigger render={<InputGroupButton size="sm" />}>
+            <DropdownMenuTrigger
+              data-action={UI_ACTIONS.composerReasoningOpen.name}
+              render={<InputGroupButton size="sm" />}
+            >
               Medium
               <ChevronDownIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuRadioGroup>
-                <DropdownMenuRadioItem value="low" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="low"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="low"
+                  closeOnClick
+                >
                   Low
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="medium" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="medium"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="medium"
+                  closeOnClick
+                >
                   Medium
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="high" closeOnClick>
+                <DropdownMenuRadioItem
+                  value="high"
+                  data-action={UI_ACTIONS.composerReasoningSelect.name}
+                  data-hy-effort="high"
+                  closeOnClick
+                >
                   High
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
-            disabled={!hasInput && !isSending}
+            disabled={disabled || (!hasInput && !isSending)}
+            data-action={UI_ACTIONS.composerSubmit.name}
+            data-mode={isSending ? (hasInput ? 'queue' : 'stop') : 'send'}
+            aria-label={isSending ? (hasInput ? '排队' : '停止') : '发送'}
             onClick={() => void handleAction()}
             type="submit"
             size="icon"
             variant="default"
             className="ml-auto rounded-full"
           >
-            {isSending ? <Square /> : <ArrowUpIcon />}
+            {/* 生成中且有内容仍是发送箭头(按下去排队) | 生成中无内容才是停止 */}
+            {!isSending || hasInput ? <ArrowUpIcon /> : <Square />}
           </Button>
         </InputGroupAddon>
       </InputGroup>

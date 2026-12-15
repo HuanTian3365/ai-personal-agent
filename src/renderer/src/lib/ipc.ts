@@ -3,53 +3,102 @@
  * 组件与 hook 一律通过这里访问主进程，不直接碰 window.api。
  *
  * 会话域按列表三层分组：工作区 → 分组 → 对话。
- * 消息只有「读」这一条（`listMessages`）：写入由 core 的对话图负责，
+ * 消息只有「读」这一条（`messageList`）：写入由 core 的对话图负责，
  * 渲染层没有追加入口。
+ *
+ * 方法名一律归属前置: 域 + 动作 | 与 DatabaseRepository 和 IPC 通道一一对应
+ * 入参一律一个对象 参数名统一叫request | 跟preload同一套xxxReq 不在这层拆装
  */
 
-import type { CreateGroupInput } from '@shared/types/conversationService'
+import type {
+  AgentAbortReq,
+  AgentInsertReq,
+  AgentQueueReq,
+  AgentQueueUpdateReq,
+  AgentSendReq,
+  AgentSnapshotReq,
+  ConversationArchiveReq,
+  ConversationForkReq,
+  ConversationInfoReq,
+  ConversationPinReq,
+  ConversationReorderReq,
+  ConversationUpdateTitleReq,
+  ExpandValidPathReq,
+  GroupCreateReq,
+  GroupDeleteReq,
+  GroupExpandReq,
+  GroupFolderReq,
+  GroupRenameReq,
+  GroupReorderReq,
+  MessageListReq,
+  WorkspaceUpdateViewReq
+} from '@shared/types/ipcContract'
 import type { AgentEventEnvelope } from '@shared/types/agentEvent'
-import type { MessageEventSend } from '@shared/types/messageService'
 
 export const conversationApi = {
   /** ====================  工作区  ==================== */
   /** 工作区列表 */
-  listWorkspaces: () => window.api.workspace.list(),
+  workspaceList: () => window.api.workspace.list(),
+  /** 改工作区视图偏好 */
+  workspaceUpdateView: (request: WorkspaceUpdateViewReq) =>
+    window.api.workspace.updateView(request),
   /** ====================  分组  ==================== */
   /** 分组列表 */
-  listGroups: () => window.api.group.list(),
+  groupList: () => window.api.group.list(),
   /** 新建分组 */
-  createGroup: (input: CreateGroupInput) => window.api.group.create(input),
+  groupCreate: (request: GroupCreateReq) => window.api.group.create(request),
   /** 分组展开|收起 */
-  setGroupExpand: (id: string, open: boolean) => window.api.group.expand(id, open),
+  groupExpand: (request: GroupExpandReq) => window.api.group.expand(request),
+  /** 打开分组目录 */
+  groupOpenFolder: (request: GroupFolderReq) => window.api.group.folder(request),
+  /** 删除分组 */
+  groupDelete: (request: GroupDeleteReq) => window.api.group.delete(request),
+  /** 重命名分组 */
+  groupRename: (request: GroupRenameReq) => window.api.group.rename(request),
+  /** 分组重排 */
+  groupReorder: (request: GroupReorderReq) => window.api.group.reorder(request),
   /** ====================  会话  ==================== */
   /** 会话列表 */
-  listConversations: () => window.api.conversation.list(),
-  /** 新建会话 */
-  createConversation: (groupId: string | null) => window.api.conversation.create(groupId),
+  conversationList: () => window.api.conversation.list(),
   /** 会话信息 */
-  getConversation: (id: string) => window.api.conversation.info(id),
+  conversationInfo: (request: ConversationInfoReq) => window.api.conversation.info(request),
+  /** 改标题 */
+  conversationUpdateTitle: (request: ConversationUpdateTitleReq) =>
+    window.api.conversation.updateTitle(request),
+  /** 置顶 / 取消置顶 */
+  conversationPin: (request: ConversationPinReq) => window.api.conversation.pin(request),
+  /** 组内重排 | 按显示顺序整段重写 */
+  conversationReorder: (request: ConversationReorderReq) =>
+    window.api.conversation.reorder(request),
+  /** 归档 */
+  conversationArchive: (request: ConversationArchiveReq) =>
+    window.api.conversation.archive(request),
+  /** 分叉 | 整条会话复制成一条新会话 */
+  conversationFork: (request: ConversationForkReq) => window.api.conversation.fork(request),
   /** ====================  消息  ==================== */
   /** 消息列表 */
-  listMessages: (conversationId: string) => window.api.message.list(conversationId)
+  messageList: (request: MessageListReq) => window.api.message.list(request)
 }
 
-export const dialogApi = {
-  pickDirectory: () => window.api.dialog.pickDirectory()
+export const expandApi = {
+  /** 选择目录 */
+  pickDirectory: () => window.api.expand.pickDirectory(),
+  /** 校验路径是否存在 */
+  validPath: (request: ExpandValidPathReq) => window.api.expand.validPath(request)
 }
 export const agentApi = {
-  /** 发送消息 */
-  send: (conversationId: string, message: MessageEventSend) =>
-    window.api.agent.send(conversationId, message),
+  /** 发送消息 | mode 决定排队还是插队 */
+  send: (request: AgentSendReq) => window.api.agent.send(request),
   /** 中断消息 */
-  abort: (conversationId: string) => window.api.agent.abort(conversationId),
+  abort: (request: AgentAbortReq) => window.api.agent.abort(request),
   /** 监听事件 */
   onEvent: (callback: (payload: AgentEventEnvelope) => void) => window.api.agent.onEvent(callback),
   /** 获取对话快照 */
-  snapshot: (conversationId: string) => window.api.agent.snapshot(conversationId),
+  snapshot: (request: AgentSnapshotReq) => window.api.agent.snapshot(request),
   /** 把排队里的一条插入当前轮 */
-  insert: (conversationId: string, itemId: string) =>
-    window.api.agent.insert(conversationId, itemId),
+  insert: (request: AgentInsertReq) => window.api.agent.insert(request),
   /** 取该对话的排队内容 */
-  queue: (conversationId: string) => window.api.agent.queue(conversationId)
+  queue: (request: AgentQueueReq) => window.api.agent.queue(request),
+  /** 改排队里的一条：改文案 / 删除 */
+  updateQueue: (request: AgentQueueUpdateReq) => window.api.agent.updateQueue(request)
 }

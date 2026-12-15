@@ -10,10 +10,11 @@ import {
   TraceCollapsibleContent
 } from '@renderer/components/ui/trace'
 import { TOOL_INTENT_KEY } from '@shared/types/constant'
-import type { MTool, TurnMessage } from '@shared/types/message'
+import type { TMTool, TurnMessage } from '@shared/types/message'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
-  context: MTool
+  context: TMTool
   /** 所在轮的状态,轮已结束而工具还在跑,说明没等到结果 */
   turnStatus: TurnMessage['status']
 }
@@ -45,7 +46,7 @@ export default function MessageBlockTool({ context, turnStatus }: Props): React.
   return (
     <Trace>
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageToolToggle.name}>
           <TraceLine status={getStatus()}>
             <TraceIcon>
               <TerminalIcon />

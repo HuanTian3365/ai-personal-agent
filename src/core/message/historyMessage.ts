@@ -1,6 +1,8 @@
 import type { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages'
 import { getChatGraph } from '@core/graph/chat'
-import type { ContentBlock, MTool, TurnMessage } from '@shared/types/message'
+import { getCheckpointStore } from '@core/graph/checkpoint'
+import { addUsage } from '@core/utils/usage'
+import type { TurnMessageBlock, TMTool, TurnMessage, TMError } from '@shared/types/message'
 import { parseContent, parseReasoning } from './parseStream'
 
 /** 读一个会话的全部历史消息 */
@@ -10,33 +12,49 @@ export async function getHistoryMessage(conversationId: string): Promise<TurnMes
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
   // 读取快照消息
   const messages = snapshot.values?.messages ?? []
-  return parseLangChainMessage(messages)
+  // 轮的状态以轮表为准（消息上的 aborted 标记降级为终止凭证，只在轮表缺这一行时兜底）
+  const turns = getCheckpointStore().listTurns(conversationId)
+  return parseLangChainMessage(messages, turns)
 }
 
 /**
  * 将checkpoint的消息转成界面消息
  *
- * 规则:一条非插入的用户消息开一轮,插入的用户消息.思考.工具.正文都归进当前轮
+ * 规则:按消息的 turn_id 分组——同一个 turn_id 归进同一轮，turn_id 变了就开新轮
+ * （turn_id = 该轮首条用户消息 id，见 hy_turn；不再靠「非插入用户消息」推断轮边界）
  *
  * 按顺序落在items里,工具结果不单独成块,按tool_call_id填回对应调用
  */
-function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
+function parseLangChainMessage(
+  messages: BaseMessage[],
+  turnRows: { id: string; status: string; error: string | null }[]
+): TurnMessage[] {
+  /** 轮表里每轮的状态 | 投影的 status 从这里取 */
+  const statusById = new Map(turnRows.map((row) => [row.id, row.status]))
+  /** 轮表里每轮的错误 | 有就投影成 error 块（与实时块同 id） */
+  const errorById = new Map(
+    turnRows.filter((row) => row.error !== null).map((row) => [row.id, row.error as string])
+  )
   /** 所有轮消息 */
   const result: TurnMessage[] = []
   /** 获取当前轮(最新轮) */
   const currentTurn = (): TurnMessage | undefined => result[result.length - 1]
+  /** 当前轮 id | 用来判断「turn_id 变了没有」 */
+  let currentTurnId: string | null = null
 
   messages.forEach((msg, index) => {
     // tipsIsHide 的提示只发给模型 不进界面 | 放在最前 免得它改轮结束时间
-    if (msg.hyCustom?.tipsIsHide === true) return
+    if (msg.HYEMessageCustom?.tipsIsHide === true) return
+    // 这条消息属于哪一轮 | 无轮为 null（防御：清库后正常都有）
+    const turnId = msg.HYMessage?.turnId ?? null
     // 消息id
     const id = msg.id ?? `msg-${index}`
     // 当前消息产生时间
-    const ts = msg.hyField?.createdAt ?? 0
+    const ts = msg.HYMessage?.createdAt ?? 0
     try {
       /** ====================  用户消息|插入消息  ==================== */
       if (msg.type === 'human') {
-        const insertFlag = msg.hyCustom?.insertFlag === true
+        const insertFlag = msg.HYEMessageCustom?.insertFlag === true
         insertTurn(
           {
             id,
@@ -46,7 +64,8 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
             // 只有插入才带expandInfo,普通发起不带
             ...(insertFlag ? { expandInfo: { insertFlag: true } } : {})
           },
-          ts
+          ts,
+          turnId
         )
         return
       }
@@ -58,24 +77,18 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
         const toolCalls = ai.tool_calls ?? []
 
         const turn = currentTurn()
-        // 统计用量信息
-        if (ai.usage_metadata !== undefined && turn !== undefined) {
-          const usage = ai.usage_metadata
-          const details = usage.input_token_details
-          const prev = turn.usage
-          turn.usage = {
-            inputTokens: prev.inputTokens + usage.input_tokens,
-            outputTokens: prev.outputTokens + usage.output_tokens,
-            cacheWriteTokens: prev.cacheWriteTokens + (details?.cache_creation ?? 0),
-            cacheReadTokens: prev.cacheReadTokens + (details?.cache_read ?? 0),
-            totalTokens: prev.totalTokens + usage.total_tokens
-          }
+        // 统计用量信息 | 一轮内多次模型调用逐次累加
+        if (turn !== undefined) {
+          turn.usage = addUsage(turn.usage, ai.usage_metadata)
         }
 
-        // 会话是否被中断,中断的话视为此轮被中断
-        const aborted = msg.hyCustom?.aborted === true
-        if (aborted) {
-          if (turn !== undefined) turn.status = 'aborted'
+        // 会话是否被中断 | 轮状态以轮表为准，轮表缺这一行时才用标记兜底
+        const aborted = msg.HYEMessageCustom?.aborted === true
+        if (aborted && turn !== undefined) {
+          // 带中断标记的这条是「中断时正在流式输出、这次调用没落盘」才补写的半截消息，
+          // 它的量 provider 拿不到 → 这一轮用量不完整（中断落在工具执行期间不会补这条，量是完整的）
+          turn.usageIncomplete = true
+          if (!statusById.has(turn.id)) turn.status = 'aborted'
         }
 
         if (text !== '') {
@@ -89,11 +102,12 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
                 ? {}
                 : { reasoning: { id, type: 'reasoning', content: reasoning, status: 'done' } })
             },
-            ts
+            ts,
+            turnId
           )
         } else if (reasoning !== '') {
           // 有思考,没正文,思考单独成块
-          insertTurn({ id, type: 'reasoning', content: reasoning, status: 'done' }, ts)
+          insertTurn({ id, type: 'reasoning', content: reasoning, status: 'done' }, ts, turnId)
         } else if (!aborted && toolCalls.length === 0) {
           // 空响应:既没正文也没思考也没工具调用,兜底成错误块
           // 被中断的那条正常就是空的,不算错误
@@ -102,9 +116,10 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
               id,
               type: 'error',
               message: '这条消息没有内容（既没正文、也没思考、也没工具调用）。',
-              source: 'model'
+              source: 'history'
             },
-            ts
+            ts,
+            turnId
           )
         }
 
@@ -120,8 +135,9 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
               // 结果还没回填 先记成正在跑 | ToolMessage 到了再改成 done / error
               // 一直没等到就保持 running 不下结论:可能还在跑 也可能断了 这一层判不出来
               status: 'running'
-            } as MTool,
-            ts
+            } as TMTool,
+            ts,
+            turnId
           )
         })
         return
@@ -142,12 +158,12 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
       // generic(ChatMessage) 是本项目 tips 的主载体 靠 type 判定 不打额外标记
       // system 是协议层兜底 万一 state 里出现 SystemMessage 也投影成 tips
       if (msg.type === 'generic' || msg.type === 'system') {
-        insertTurn({ id, type: 'tips', content: parseContent(msg.content) }, ts)
+        insertTurn({ id, type: 'tips', content: parseContent(msg.content) }, ts, turnId)
         return
       }
 
       /** ====================  未知消息  ==================== */
-      insertTurn({ id, type: 'unknown', rawType: 'BaseMessage', raw: msg }, ts)
+      insertTurn({ id, type: 'unknown', rawType: 'BaseMessage', raw: msg }, ts, turnId)
     } finally {
       // 每次循环结束都更新轮结束时间,这样轮结束时间就是最后一条消息的时间
       const turn = currentTurn()
@@ -155,12 +171,34 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
     }
   })
 
+  // 轮级错误落过库：统一补到每轮末尾（id 与实时块同源，重放时不会重复）
+  for (const turn of result) {
+    const raw = errorById.get(turn.id)
+    if (raw === undefined) continue
+    try {
+      const parsed = JSON.parse(raw) as {
+        message: string
+        source: TMError['source']
+        detail?: string
+      }
+      turn.items.push({
+        type: 'error',
+        id: `${turn.id}:error`,
+        message: parsed.message,
+        source: parsed.source,
+        ...(parsed.detail === undefined ? {} : { detail: parsed.detail })
+      })
+    } catch {
+      // 坏数据忽略，不让投影整轮失败
+    }
+  }
+
   return result
 
   /**
    * 根据ID寻找工具块,用于工具结果回填
    */
-  function findToolBlock(toolCallId: string): MTool | undefined {
+  function findToolBlock(toolCallId: string): TMTool | undefined {
     for (let i = result.length - 1; i >= 0; i -= 1) {
       const turn = result[i]
       if (turn === undefined) continue
@@ -172,18 +210,23 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
     return undefined
   }
 
+  /** 轮表状态 → 投影状态 | 只认 aborted/error，其余都算 done（running 不该出现在历史里） */
+  function toTurnStatus(raw: string | undefined): TurnMessage['status'] {
+    return raw === 'aborted' || raw === 'error' ? raw : 'done'
+  }
+
   /** 轮消息构建 */
-  function insertTurn(content: ContentBlock, ts: number): void {
-    // 第一个消息或者一条非插入的用户消息->开新的一轮
-    if (
-      result.length === 0 ||
-      (content.type === 'user' && content.expandInfo?.insertFlag !== true)
-    ) {
+  function insertTurn(content: TurnMessageBlock, ts: number, turnId: string | null): void {
+    // 第一条消息,或 turn_id 变了 -> 开新的一轮
+    if (result.length === 0 || turnId !== currentTurnId) {
+      currentTurnId = turnId
       result.push({
-        id: content.id,
+        // 轮 id 用 turn_id（=该轮首条用户消息 id），没有就退回这条消息的 id
+        id: turnId ?? content.id,
         user: null,
         items: [],
-        status: 'done',
+        // 状态从轮表取；轮表缺这一行（老数据/防御）就按 done
+        status: toTurnStatus(statusById.get(turnId ?? '')),
         usage: {
           inputTokens: 0,
           outputTokens: 0,

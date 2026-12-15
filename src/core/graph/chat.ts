@@ -16,6 +16,22 @@ import { ChatState } from './state'
 import { getCheckpointStore } from './checkpoint'
 import { callModel } from './nodes'
 
+/**
+ * model之后往哪走
+ *
+ * 有tool_calls -> 跑工具
+ * 没有 但 state.turn 里还有没被领走的插队 -> 回model再跑一步 本轮不结束
+ * 都没有 -> 收尾
+ *
+ * 判据读 state（节点写回的 pendingInsertIds），不读进程内 Map ——
+ * 同一份 checkpoint 重放时走的边一致，图才可重放。
+ */
+export function routeAfterModel(state: typeof ChatState.State): string {
+  if (toolsCondition(state) === 'tools') return 'tools'
+  if (state.turn.pendingInsertIds.length > 0) return 'model'
+  return END
+}
+
 // 返回类型由StateGraph的泛型递归推导(节点名会进类型参数) 手写一遍不现实
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function createChatGraph() {
@@ -24,8 +40,8 @@ function createChatGraph() {
       .addNode('model', callModel)
       .addNode('tools', new ToolNode(tools))
       .addEdge(START, 'model')
-      // toolsCondition看最后一条消息里有没有tool_calls: 有就去跑工具 没有就收尾
-      .addConditionalEdges('model', toolsCondition, ['tools', END])
+      // 工具/续轮/收尾三选一: 见 routeAfterModel
+      .addConditionalEdges('model', routeAfterModel, ['tools', 'model', END])
       .addEdge('tools', 'model')
       .compile({ checkpointer: getCheckpointStore() })
   )

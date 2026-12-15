@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { TurnMessage } from '@shared/types/message'
 import { CopyIcon, Database, Loader } from 'lucide-react'
+import { cn } from 'cn'
 
-import { cn } from '@renderer/lib/utils'
-import { formatClock, formatDuration, formatTokenCount } from '@renderer/lib/format'
+import { formatClock, formatDuration, formatTokenCount } from '@renderer/utils/format'
 import { MessageFooter } from '@renderer/components/ui/message'
 import { copyText } from '@renderer/lib/copy'
 import { Button } from '@renderer/components/ui/button'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@renderer/components/ui/hover-card'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   turn: TurnMessage
@@ -17,6 +18,19 @@ interface Props {
 export default function TurnStatus({ turn, isLast, children }: Props): React.JSX.Element {
   // 本轮使用时间
   const elapsedMs = (turn.endTime ?? 0) - (turn.startTime ?? 0)
+
+  // 缓存命中率 | inputTokens 为 0 时没有分母 显示 0.00% 而不是 NaN
+  const cacheHitRate =
+    turn.usage.inputTokens === 0
+      ? '0.00%'
+      : ((turn.usage.cacheReadTokens / turn.usage.inputTokens) * 100).toFixed(2) + '%'
+
+  // 未缓存输入 = 输入 - 缓存命中(OpenAI 兼容协议里 cached 是 prompt 的子集)
+  // 不要用 cacheWriteTokens:那条路径上 cache_creation 不会填 这一列恒为 0
+  const uncachedInput = turn.usage.inputTokens - turn.usage.cacheReadTokens
+
+  // 这轮用量是否不完整 | 被中断的那次调用拿不到 usage（见 TurnMessage.usageIncomplete）
+  const usageIncomplete = turn.status === 'aborted' && turn.usageIncomplete === true
 
   // 获取agent正文
   function getCopyContent(): string {
@@ -34,10 +48,14 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
           <p
             className={cn(
               'font-bold italic text-sm text-gray-500',
-              turn.status === 'aborted' && 'text-red-600'
+              (turn.status === 'aborted' || turn.status === 'error') && 'text-red-600'
             )}
           >
-            {turn.status === 'done' ? `已完成, 用时${formatDuration(elapsedMs)}` : '已中断'}
+            {turn.status === 'done'
+              ? `已完成, 用时${formatDuration(elapsedMs)}`
+              : turn.status === 'error'
+                ? '失败'
+                : '已中断'}
           </p>
           <hr className="border-t border-gray-500 m-0 my-2" />
         </div>
@@ -67,7 +85,8 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy"
+              aria-label="复制"
+              data-action={UI_ACTIONS.messageCopy.name}
               onClick={() => {
                 copyText(getCopyContent())
               }}
@@ -78,13 +97,22 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
           {/* 用量展示 */}
           <div>
             <HoverCard>
-              <HoverCardTrigger>
+              <HoverCardTrigger
+                data-action={UI_ACTIONS.turnUsageOpen.name}
+                aria-label={usageIncomplete ? '查看用量（本轮不完整）' : '查看用量'}
+              >
                 <div className="flex flex-row items-center gap-1">
                   <Database size={16} />
                   用量{formatTokenCount(turn.usage.totalTokens, true)}
+                  {usageIncomplete && <span className="text-xs text-red-600">（不完整）</span>}
                 </div>
               </HoverCardTrigger>
               <HoverCardContent className="p-4">
+                {usageIncomplete && (
+                  <p className="mb-2 text-xs text-red-600">
+                    本轮被中断，被掐断的那次模型调用拿不到用量，下面只含中断前已完成的部分，实际花费更高。
+                  </p>
+                )}
                 <div className="flex flex-row items-center justify-between gap-1">
                   <div className="flex flex-row items-center gap-1">
                     <Database size={16} />
@@ -96,14 +124,11 @@ export default function TurnStatus({ turn, isLast, children }: Props): React.JSX
                 <div className="*:flex *:flex-row *:items-center *:justify-between *:w-full *:text-sm *:text-gray-300 *:mt-1">
                   <div>
                     <p>缓存命中</p>
-                    <p>
-                      {((turn.usage.cacheReadTokens / turn.usage.inputTokens) * 100).toFixed(2) +
-                        '%'}
-                    </p>
+                    <p>{cacheHitRate}</p>
                   </div>
                   <div>
                     <p>未缓存输入</p>
-                    <p>{turn.usage.cacheWriteTokens}</p>
+                    <p>{uncachedInput}</p>
                   </div>
                   <div>
                     <p>缓存读取</p>

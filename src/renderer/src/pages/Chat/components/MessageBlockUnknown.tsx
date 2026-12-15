@@ -5,10 +5,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@renderer/components/ui/collapsible'
-import type { MUnknown } from '@shared/types/message'
+import type { TMUnknown } from '@shared/types/message'
+import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
-  context: MUnknown
+  context: TMUnknown
 }
 
 /** 未知 block：降级提示 + 可展开看原始数据，不崩、不丢信息 */
@@ -19,7 +20,10 @@ export default function MessageBlockUnknown({ context }: Props): React.JSX.Eleme
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <CollapsibleTrigger
+        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        data-action={UI_ACTIONS.messageUnknownToggle.name}
+      >
         <ChevronRightIcon
           className={open ? 'size-3 rotate-90 transition-transform' : 'size-3 transition-transform'}
         />

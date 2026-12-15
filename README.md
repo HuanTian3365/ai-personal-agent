@@ -1,4 +1,4 @@
-# ai-life-huanyu
+# huanyu-ht-ai-life
 
 An Electron application with React and TypeScript
 

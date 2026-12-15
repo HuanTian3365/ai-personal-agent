@@ -1,0 +1,149 @@
+/**
+ * IPC 契约 | 每个通道的入参和出参
+ *
+ * 放: 描述[一次请求或响应长什么样]的类型 按ipc.ts的域分组
+ * 不放: 实体(-> hyEntity.ts / hyExpand.ts) | 存储方法签名(-> storageContract.ts，这里只 re-export)
+ *
+ * 每个通道三件套: xxxReq入参(有参数才有) | xxxRes返回 | xxxFun函数签名 同组之间不空行
+ * 入参一律聚成一个对象 参数名统一叫request | 跨进程传位置参数没法在main侧收窄 一个对象才好整体校验
+ * Res里不放调用方用不上的data | 没人读就写Result不带泛型
+ *
+ * 存储方法（DatabaseRepository / Store）的 Req/Res/Fun 已独立到 storageContract.ts ——
+ * 那是「数据库要什么前端就传什么」的单一真源，不该依赖这份「界面怎么跟后台说话」的通道契约。
+ * 下面 `export type * from './storageContract'` 把它们原样再导出，老的 import 路径照常可用。
+ */
+
+import type { AgentEventEnvelope } from './agentEvent'
+import type { HYEQueueItem } from './hyExpand'
+import type { MessageEventSend, TurnMessage } from './message'
+import type { Result } from './result'
+
+export type * from './storageContract'
+
+/**
+ * 同步签名转异步
+ *
+ * 渲染层跨进程拿到的必然是Promise(invoke天生异步) | 但不该为它另写一套同名类型
+ * 用法: ToAsync<GroupRenameFun> 一眼看出这是哪个契约的异步版
+ */
+export type ToAsync<F> = F extends (...args: infer A) => infer R
+  ? (...args: A) => Promise<R>
+  : never
+
+/** ====================  agent  ==================== */
+
+/** agent:send 的入参形状归core定义 见message.ts */
+export type { MessageEventSend } from './message'
+
+// ========== 发送的投递方式
+/** next-turn: 排队等本轮结束 next-step: 推进当前轮（插队） */
+export type SendMode = 'next-turn' | 'next-step'
+
+// ========== 发送的投递结果
+/**
+ * status 只表达「投递到哪」：sent = 已受理并发出 | queued = 正在生成，这条已进排队
+ * 不是成功/失败判别 —— 成败只看外层 Result 的 success（只有入参非法才 false）
+ */
+export type SendOutcome = { status: 'sent' } | { status: 'queued' }
+
+// ========== 改排队项
+/** kind: edit 改文案 | remove 删一条 插队走agent:insert */
+export type QueueEditAction = { kind: 'edit'; text: string } | { kind: 'remove' }
+
+// ========== 发送消息
+export interface AgentSendReq {
+  conversationId: string
+  message: MessageEventSend
+  mode: SendMode
+  /**
+   * 草稿态 | 允许「这条会话还不存在就按 groupKey 建出来」再发
+   *
+   * groupKey 是 GroupNode.key（分组记录真实 id）：默认分组的 groupId 是 null，
+   * 只有 key 才指得到「哪个工作区的默认分组」。指向默认分组时归一成 group_id = NULL。
+   * 真会话发送也照常带上 —— conversationEnsure 幂等，已存在就什么都不做。
+   */
+  draft?: { groupKey: string | null }
+}
+export type AgentSendRes = Result<SendOutcome>
+export type AgentSendFun = (request: AgentSendReq) => AgentSendRes
+
+// ========== 中断对话
+export interface AgentAbortReq {
+  conversationId: string
+}
+export type AgentAbortRes = Result
+export type AgentAbortFun = (request: AgentAbortReq) => AgentAbortRes
+
+// ========== 取进行中那一轮的快照
+export interface AgentSnapshotReq {
+  conversationId: string
+}
+/** 没在跑是 data: null 不是失败 */
+export type AgentSnapshotRes = Result<StreamSnapshot | null>
+export type AgentSnapshotFun = (request: AgentSnapshotReq) => AgentSnapshotRes
+
+// ========== 取该对话的排队内容
+export interface AgentQueueReq {
+  conversationId: string
+}
+export type AgentQueueRes = Result<HYEQueueItem[]>
+export type AgentQueueFun = (request: AgentQueueReq) => AgentQueueRes
+
+// ========== 把排队里的一条改成插队
+export interface AgentInsertReq {
+  conversationId: string
+  itemId: string
+}
+export type AgentInsertRes = Result
+export type AgentInsertFun = (request: AgentInsertReq) => AgentInsertRes
+
+// ========== 改排队里的一条：改文案或删除
+export interface AgentQueueUpdateReq {
+  conversationId: string
+  itemId: string
+  action: QueueEditAction
+}
+export type AgentQueueUpdateRes = Result
+export type AgentQueueUpdateFun = (request: AgentQueueUpdateReq) => AgentQueueUpdateRes
+
+// ========== 进行中那一轮的快照
+export interface StreamSnapshot {
+  conversationId: string
+  /** 按序重放一遍就能重建整轮 */
+  events: AgentEventEnvelope[]
+}
+
+/** ====================  group  ==================== */
+
+// ========== 打开分组目录 | 不进数据层，main 直接 shell.openPath
+export interface GroupFolderReq {
+  path: string
+}
+export type GroupFolderRes = Result
+/** shell.openPath是异步的 这个通道去不掉Promise */
+export type GroupFolderFun = (request: GroupFolderReq) => Promise<GroupFolderRes>
+
+/** ====================  message  ==================== */
+
+// ========== 消息列表 | 读 checkpoint，不进数据层
+export interface MessageListReq {
+  conversationId: string
+}
+export type MessageListRes = Result<TurnMessage[]>
+export type MessageListFun = (request: MessageListReq) => MessageListRes
+
+/** ====================  expand  ==================== */
+
+// ========== 选择目录
+/** 无参数 | 用户取消时 data 是 null 不是失败 与选了空路径区分 */
+export type ExpandPickDirectoryRes = Result<string | null>
+/** showOpenDialog 是异步的 这个通道去不掉Promise */
+export type ExpandPickDirectoryFun = () => Promise<ExpandPickDirectoryRes>
+
+// ========== 校验路径
+export interface ExpandValidPathReq {
+  path: string
+}
+/** 路径不存在算失败 原因直接给用户看 */
+export type ExpandValidPathRes = Result
+export type ExpandValidPathFun = (request: ExpandValidPathReq) => ExpandValidPathRes

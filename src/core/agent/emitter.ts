@@ -1,12 +1,20 @@
 import type { AETurnEnd, AgentEvent } from '@shared/types/agentEvent'
-import type { ContentBlock } from '@shared/types/message'
-import type { MessageEventSend } from '@shared/types/messageService'
+import type { MessageEventSend, TMErrorSource } from '@shared/types/message'
 
 interface Result {
   title: (title: string) => void
   turnStart: (turnId: string, message: MessageEventSend) => void
-  turnEnd: (turnId: string, status: AETurnEnd['status'], usage?: AETurnEnd['usage']) => void
-  blockAdd: (turnId: string, block: ContentBlock) => void
+  turnEnd: (
+    turnId: string,
+    status: AETurnEnd['status'],
+    usage?: AETurnEnd['usage'],
+    usageIncomplete?: boolean,
+    error?: AETurnEnd['error']
+  ) => void
+  blockAddError: (
+    turnId: string,
+    err: { message: string; source: TMErrorSource; detail?: string }
+  ) => void
   reasoningStart: (turnId: string, blockId: string) => void
   reasoningDelta: (turnId: string, blockId: string, text: string) => void
   reasoningEnd: (turnId: string, blockId: string) => void
@@ -32,43 +40,40 @@ export default function createEmitter(
       }),
     /** 启动轮 */
     turnStart: (turnId: string, message: MessageEventSend) =>
-      emit({
-        type: 'turn-start',
-        conversationId,
-        turn: {
-          id: turnId,
-          user: {
-            ...message,
-            time: Date.now(),
-            id: turnId,
-            type: 'user'
-          },
-          items: [],
-          status: 'running',
-          usage: {
-            inputTokens: 0,
-            outputTokens: 0,
-            cacheReadTokens: 0,
-            cacheWriteTokens: 0,
-            totalTokens: 0
-          },
-          startTime: Date.now(),
-          endTime: 0
-        }
-      }),
+      emit({ type: 'turn-start', conversationId, turnId, user: message }),
     /** 结束轮 */
-    turnEnd: (turnId: string, status: AETurnEnd['status'], usage?: AETurnEnd['usage']) =>
+    turnEnd: (
+      turnId: string,
+      status: AETurnEnd['status'],
+      usage?: AETurnEnd['usage'],
+      usageIncomplete?: boolean,
+      error?: AETurnEnd['error']
+    ) =>
       emit({
         type: 'turn-end',
         conversationId,
         turnId,
         status,
         usage,
+        usageIncomplete,
+        error,
         endTime: Date.now()
       }),
     /** 一次性块,应对一些特殊消息 */
-    blockAdd: (turnId: string, block: ContentBlock) =>
-      emit({ type: 'block-add', conversationId, turnId, block }),
+    blockAddError: (
+      turnId: string,
+      err: { message: string; source: TMErrorSource; detail?: string }
+    ) =>
+      emit({
+        type: 'block-add',
+        conversationId,
+        turnId,
+        kind: 'error',
+        blockId: `${turnId}:error`,
+        message: err.message,
+        source: err.source,
+        detail: err.detail
+      }),
     /** 开始思考 */
     reasoningStart: (turnId: string, blockId: string) =>
       emit({ type: 'reasoning-start', conversationId, turnId, blockId }),

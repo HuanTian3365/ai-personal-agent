@@ -1,7 +1,7 @@
-import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { createDir } from '@main/lib/file'
 import migrate from './init/migrate'
-import { createSqliteRepository } from './service/impl/sqlite'
+import { createSqliteRepository } from './service/impl'
 import type { DatabaseRepository } from './service/types'
 import type { Database } from './types'
 
@@ -25,7 +25,7 @@ let store: DatabaseRepository | null = null
 export async function openDatabase(databasePath: string): Promise<Database> {
   if (database !== null) return database
 
-  mkdirSync(dirname(databasePath), { recursive: true })
+  await createDir(dirname(databasePath))
   const { default: BetterSqlite3 } = await import('better-sqlite3')
   const instance = new BetterSqlite3(databasePath)
 

@@ -1,50 +1,70 @@
 /**
- * IPC 通道名。
+ * IPC 通道名 | main和renderer约定用哪些字符串
  *
- * 三块并列：`agent`（对话执行）、`conversation`（列表三层：工作区 / 分组 / 对话）、`dialog`。
- * 以前这三层挂在 `session` 这个壳下面，而「会话」在本项目里统一叫 conversation，
- * 壳既没有额外语义又和通道名重复，就拍平成三个顶层域了。
+ * 按域分块: agent 对话执行 | workspace/group/conversation 侧栏三层 | message 对话正文 | expand 杂项
  */
 export const IPC = {
   /** 测试用 */
   ping: 'ping',
   /** 对话执行 */
   agent: {
-    /** 发送一条消息，整轮结束才 resolve */
+    /** 受理即返回 不等整轮跑完 进度靠事件推 */
     send: 'agent:send',
     /** 中断正在生成的一轮 */
     abort: 'agent:abort',
-    /** 事件推送（main → renderer） */
+    /** main -> renderer */
     event: 'agent:event',
     /** 取进行中那一轮的快照 */
     snapshot: 'agent:snapshot',
-    /** 把排队里的一条立即插入当前轮 */
+    /** 把排队里的一条立刻推进当前轮 */
     insert: 'agent:insert',
     /** 取该对话的排队内容 */
-    queue: 'agent:queue'
+    queue: 'agent:queue',
+    /** 改排队里的一条 | 改文案或删除 */
+    queueUpdate: 'agent:queue:update'
   },
-  /** 工作区：列表第一层 */
+  /** 侧栏第一层 */
   workspace: {
-    list: 'workspace:list'
+    list: 'workspace:list',
+    /** 改视图偏好（排序方式 / 归档筛选） */
+    updateView: 'workspace:updateView'
   },
-  /** 分组：列表第二层 */
+  /** 侧栏第二层 */
   group: {
     list: 'group:list',
     create: 'group:create',
-    expand: 'group:expand'
+    expand: 'group:expand',
+    delete: 'group:delete',
+    rename: 'group:rename',
+    folder: 'group:folder',
+    /** 按给定顺序整段重写该工作区的分组顺序 */
+    reorder: 'group:reorder'
   },
-  /** 对话：列表第三层 */
+  /** 侧栏第三层 */
   conversation: {
     list: 'conversation:list',
-    create: 'conversation:create',
-    info: 'conversation:info'
+    info: 'conversation:info',
+    /** 改标题 | 成功后推 title 事件，侧栏与对话页同一处更新 */
+    updateTitle: 'conversation:updateTitle',
+    /** 置顶 / 取消置顶 */
+    pin: 'conversation:pin',
+    /** 按给定顺序整段重写该分组内对话的顺序 */
+    reorder: 'conversation:reorder',
+    /** 归档 | 先写列再掐断，见 handler 里的顺序说明 */
+    archive: 'conversation:archive',
+    /** 分叉 | 整条会话复制成一条新会话 */
+    fork: 'conversation:fork'
   },
+  /** 对话正文 */
   message: {
+    /** 值挂在conversation下 因为消息属于对话 */
     list: 'conversation:message:list'
   },
-  /** 系统对话框 */
-  dialog: {
+  /** 杂项 | 不属于对话本身的能力 */
+  expand: {
     /** 选一个目录 */
-    pickDirectory: 'dialog:pickDirectory'
+    pickDirectory: 'expand:pickDirectory',
+    /** 校验路径是否存在 返回boolean */
+    validPath: 'expand:validPath'
   }
 } as const

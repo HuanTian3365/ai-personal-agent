@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { ToolMessage } from '@langchain/core/messages'
 import { tool, type ToolRuntime } from '@langchain/core/tools'
@@ -21,6 +21,8 @@ interface ShellJob {
   command: string
   output: string
   status: 'running' | 'done' | 'failed' | 'killed'
+  /** 被谁终止：超时 / 用户中断 / 没被终止 */
+  killReason: 'timeout' | 'abort' | null
   exitCode: number | null
 }
 
@@ -65,17 +67,41 @@ function trimOutput(output: string): string {
   return `……（输出共 ${output.length} 字符，只保留最后 ${MAX_OUTPUT_CHARS} 个）\n${output.slice(-MAX_OUTPUT_CHARS)}`
 }
 
-/** 起一个 pwsh 进程，返回任务记录和「跑完了」的 promise */
+/** 杀掉一个 pwsh 进程。Windows 上 kill 只杀直接子进程，命令内部 fork 出的孙进程会残留，
+ * 所以用 taskkill /T 连进程树一起杀；非 Windows 退回 child.kill()。 */
+function terminate(child: ChildProcess): void {
+  const pid = child.pid
+  if (pid === undefined) {
+    child.kill()
+    return
+  }
+  if (process.platform === 'win32') {
+    // taskkill 自身起不来时，至少把直接子进程杀掉
+    spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }).once('error', () =>
+      child.kill()
+    )
+  } else {
+    child.kill()
+  }
+}
+
+/**
+ * 起一个 pwsh 进程，返回任务记录和「跑完了」的 promise
+ *
+ * @param signal 中断信号：前台任务挂了它，用户点停止时把进程杀掉；后台任务传 undefined（不跟中断走）
+ */
 function startJob(
   shell: string,
   command: string,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): { job: ShellJob; done: Promise<ShellJob> } {
   const job: ShellJob = {
     id: randomUUID(),
     command,
     output: '',
     status: 'running',
+    killReason: null,
     exitCode: null
   }
 
@@ -104,9 +130,20 @@ function startJob(
   child.stderr.on('data', append)
 
   const timer = setTimeout(() => {
+    // 已被中断杀过就不再重复杀（taskkill 会再起一个进程）
+    if (job.status !== 'running') return
     job.status = 'killed'
-    child.kill()
+    job.killReason = 'timeout'
+    terminate(child)
   }, timeoutMs)
+
+  /** 用户点停止：杀前台任务。杀完进程 close 会让 done 自然结束，不另造 resolve */
+  const onAbort = (): void => {
+    if (job.status !== 'running') return
+    job.status = 'killed'
+    job.killReason = 'abort'
+    terminate(child)
+  }
 
   const done = new Promise<ShellJob>((resolveDone) => {
     let settled = false
@@ -114,6 +151,7 @@ function startJob(
       if (settled) return
       settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
       resolveDone(job)
     }
 
@@ -129,6 +167,12 @@ function startJob(
     })
   })
 
+  if (signal !== undefined) {
+    // 已经中断过就直接杀，否则挂监听
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  }
+
   return { job, done }
 }
 
@@ -138,7 +182,7 @@ function describeJob(job: ShellJob): string {
     job.status === 'running'
       ? '还在跑'
       : job.status === 'killed'
-        ? `超时被终止${job.exitCode === null ? '' : `（退出码 ${job.exitCode}）`}`
+        ? `${job.killReason === 'abort' ? '被用户中断' : '超时被终止'}${job.exitCode === null ? '' : `（退出码 ${job.exitCode}）`}`
         : `已结束，退出码 ${job.exitCode ?? '无'}`
   return [`$ ${job.command}`, `（${status}）`, trimOutput(job.output)].join('\n')
 }
@@ -177,7 +221,13 @@ export const pwshTool = tool(
       return toolError(runtime, err instanceof Error ? err.message : String(err))
     }
 
-    const { job, done } = startJob(shell, command, timeout)
+    // 只有前台任务跟中断走：background=true 的设计就是脱离本轮继续跑，不能误杀
+    const { job, done } = startJob(
+      shell,
+      command,
+      timeout,
+      background === true ? undefined : runtime.config?.signal
+    )
     jobs.set(job.id, job)
 
     if (background === true) {

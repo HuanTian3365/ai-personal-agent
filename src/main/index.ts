@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './ipc'
 import { disposeCore, initCore } from '../core/export'
-import { closeDatabase, getDatabase, openDatabase } from './database'
+import { closeDatabase, getDatabase, getRepository, openDatabase } from './database'
 import { initConfig } from './config'
 import { ensureDirs, paths } from './config/paths'
 
@@ -32,7 +32,7 @@ function createWindow(): void {
   // 页面首帧准备好之后再显示窗口，避免白屏闪烁。
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
-    if (is.dev) mainWindow.webContents.openDevTools()
+    // if (is.dev) mainWindow.webContents.openDevTools()
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -59,8 +59,10 @@ app.whenReady().then(async () => {
   await initConfig()
   // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
   await openDatabase(paths.db)
-  // 初始化 core：日志目录由这里注入，core 自己不碰 Electron
-  initCore({ database: getDatabase(), logDir: paths.logs })
+  // 初始化 core：依赖全部由这里注入（连接、存储实现、日志目录），core 自己不碰 Electron
+  initCore({ database: getDatabase(), store: getRepository(), logDir: paths.logs })
+  // 崩溃修复：上次进程被杀留下的 running 轮判成中断（agent 层职责，见 04-待办/05）
+  getRepository().turnAbortStale()
 
   // 通过注册中心给ipc添加事件
   mount(ipcMain)

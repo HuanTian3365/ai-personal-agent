@@ -1,5 +1,5 @@
 appId: com.electron.app
-productName: ai-life-huanyu
+productName: huanyu-ht-ai-life
 directories:
   buildResources: build
 files:
@@ -12,7 +12,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: ai-life-huanyu
+  executableName: huanyu-ht-ai-life
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
