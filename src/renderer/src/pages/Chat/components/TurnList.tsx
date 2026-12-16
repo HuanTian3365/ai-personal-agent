@@ -9,13 +9,25 @@ interface Props {
   turns: TurnMessage[]
   /** 流式进行中 | true时内容变高跟随底部 */
   follow?: boolean
+  /** 当前会话 id | 聊天滚动位置按会话记录 */
+  conversationId?: string | null
+  /** 历史是否加载完成 | 滚动位置恢复要等它 */
+  ready?: boolean
   children?: React.ReactNode
 }
 
 /** 历史轮列表：一轮一块，轮与轮之间留出间隔 */
-export default function TurnList({ turns, follow = false, children }: Props): React.JSX.Element {
+export default function TurnList({
+  turns,
+  follow = false,
+  conversationId = null,
+  ready = true,
+  children
+}: Props): React.JSX.Element {
   const { viewportRef, contentRef, showButton, handleScroll, scrollToBottom } = useTurnScroll({
-    follow
+    follow,
+    conversationId,
+    ready
   })
 
   return (

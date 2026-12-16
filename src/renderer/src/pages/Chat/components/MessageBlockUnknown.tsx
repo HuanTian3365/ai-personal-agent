@@ -19,7 +19,7 @@ export default function MessageBlockUnknown({ context }: Props): React.JSX.Eleme
     typeof context.raw === 'string' ? context.raw : JSON.stringify(context.raw, null, 2)
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <Collapsible open={open} onOpenChange={setOpen} data-hy-message-id={context.id}>
       <CollapsibleTrigger
         className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         data-action={UI_ACTIONS.messageUnknownToggle.name}

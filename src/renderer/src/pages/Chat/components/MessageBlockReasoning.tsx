@@ -31,7 +31,7 @@ export default function MessageBlockReasoning({ context }: Props): React.JSX.Ele
   }
 
   return (
-    <Trace className="w-full overflow-hidden">
+    <Trace className="w-full overflow-hidden" data-hy-message-id={context.id}>
       <TraceCollapsible>
         <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageReasoningToggle.name}>
           <TraceLine status={getStatus()}>

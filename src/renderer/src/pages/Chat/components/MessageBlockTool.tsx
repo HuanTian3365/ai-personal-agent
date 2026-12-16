@@ -44,7 +44,7 @@ export default function MessageBlockTool({ context, turnStatus }: Props): React.
     else return undefined
   }
   return (
-    <Trace>
+    <Trace data-hy-message-id={context.id}>
       <TraceCollapsible>
         <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageToolToggle.name}>
           <TraceLine status={getStatus()}>

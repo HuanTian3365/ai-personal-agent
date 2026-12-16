@@ -19,7 +19,7 @@ interface Props {
 
 export default function MessageBlockTips({ context }: Props): React.JSX.Element {
   return (
-    <Trace>
+    <Trace data-hy-message-id={context.id}>
       <TraceCollapsible>
         <TraceCollapsibleTrigger data-action={UI_ACTIONS.messageTipsToggle.name}>
           <TraceLine>

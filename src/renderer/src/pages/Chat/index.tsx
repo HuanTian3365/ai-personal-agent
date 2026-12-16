@@ -26,6 +26,7 @@ export default function ChatIndex(): React.JSX.Element {
   const {
     turns,
     conversation,
+    isLoading,
     error,
     send,
     abort,
@@ -58,7 +59,12 @@ export default function ChatIndex(): React.JSX.Element {
       </div>
       {/* 消息列表 */}
       <div className="flex-1 h-full overflow-hidden">
-        <TurnList turns={turns} follow={isReplying}>
+        <TurnList
+          turns={turns}
+          follow={isReplying}
+          conversationId={conversationId ?? null}
+          ready={!isLoading}
+        >
           <div>
             {/* 排队框 */}
             <InputQueue

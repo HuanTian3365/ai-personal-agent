@@ -9,7 +9,7 @@ interface Props {
 
 export default function MessageBlockAssistant({ context }: Props): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-hy-message-id={context.id}>
       {/* 思考内容 */}
       {context.reasoning && <MessageBlockReasoning context={context.reasoning} />}
       {/* 正文 */}

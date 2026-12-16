@@ -15,7 +15,7 @@ interface Props {
 
 export default function MessageBlockUser({ context, isLast }: Props): React.JSX.Element {
   return (
-    <Message align="end">
+    <Message align="end" data-hy-message-id={context.id}>
       <MessageContent className="gap-0 group">
         <Bubble align="end" variant="muted">
           <BubbleContent className="whitespace-pre-wrap">{context.content}</BubbleContent>
