@@ -15,8 +15,8 @@ function createWindow(): void {
   const x = target.bounds.x + 0
   const y = target.bounds.y + 1200
   const mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 610,
+    width: 1000,
+    height: 600,
     icon: path.join(__dirname, '../../resources/icon.png'),
     x,
     y,
