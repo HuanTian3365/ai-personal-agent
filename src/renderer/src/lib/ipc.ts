@@ -31,6 +31,10 @@ import type {
   GroupRenameReq,
   GroupReorderReq,
   MessageListReq,
+  StatusFocusGroupReq,
+  StatusScrollUpdateReq,
+  StatusSessionArchiveReq,
+  StatusSessionOpenReq,
   WorkspaceUpdateViewReq
 } from '@shared/types/ipcContract'
 import type { AgentEventEnvelope } from '@shared/types/agentEvent'
@@ -101,4 +105,17 @@ export const agentApi = {
   queue: (request: AgentQueueReq) => window.api.agent.queue(request),
   /** 改排队里的一条：改文案 / 删除 */
   updateQueue: (request: AgentQueueUpdateReq) => window.api.agent.updateQueue(request)
+}
+
+export const statusApi = {
+  /** 读整份生命周期状态 */
+  read: () => window.api.status.read(),
+  /** 打开会话 | 记入最近 10 条 */
+  sessionOpen: (request: StatusSessionOpenReq) => window.api.status.sessionOpen(request),
+  /** 归档/失效 | 从最近 10 条移除 */
+  sessionArchive: (request: StatusSessionArchiveReq) => window.api.status.sessionArchive(request),
+  /** 更新聊天滚动位置 | scroll=null 表示跟随底部 */
+  scrollUpdate: (request: StatusScrollUpdateReq) => window.api.status.scrollUpdate(request),
+  /** 聚焦分组 | 记入最近 5 个 */
+  focusGroup: (request: StatusFocusGroupReq) => window.api.status.focusGroup(request)
 }

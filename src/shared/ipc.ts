@@ -66,5 +66,18 @@ export const IPC = {
     pickDirectory: 'expand:pickDirectory',
     /** 校验路径是否存在 返回boolean */
     validPath: 'expand:validPath'
+  },
+  /** 生命周期状态 | 窗口/最近会话/聚焦分组 由 main 独占写 status.json */
+  status: {
+    /** 读整份状态（启动恢复用） */
+    read: 'status:read',
+    /** 打开会话 | 记入最近 10 条 */
+    sessionOpen: 'status:sessionOpen',
+    /** 归档/失效 | 从最近 10 条移除 */
+    sessionArchive: 'status:sessionArchive',
+    /** 更新聊天滚动位置 | scroll=null 表示跟随底部 */
+    scrollUpdate: 'status:scrollUpdate',
+    /** 聚焦分组 | 记入最近 5 个 */
+    focusGroup: 'status:focusGroup'
   }
 } as const

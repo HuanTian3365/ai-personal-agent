@@ -1,7 +1,7 @@
 /**
  * 配置层入口：注册各配置文件的加载，并把配置相关的符号集中在这里对外暴露。
  *
- * 具体实现都在 `file/` 下，一个配置文件一个实现（现在只有 `file/config.ts`）。
+ * 具体实现都在 `file/` 下，一个配置文件一个实现（现在有 `file/config.ts`、`file/status.ts`）。
  * 以后新增配置就走同一套：在 `file/` 下写一个 load 函数，回来在 `initConfig` 里加一行。
  *
  * 和 `ipc/index.ts` 一个路子：这里只做编排，不写读文件的细节。
@@ -16,6 +16,10 @@ export {
   getStatus,
   getWindowState,
   updateWindowState,
+  statusSessionOpen,
+  statusSessionArchive,
+  statusScrollUpdate,
+  statusFocusGroup,
   flushStatus
 } from './file/status'
 export type { ModelConfig } from '@shared/types/config/config'

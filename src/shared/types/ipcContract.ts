@@ -14,6 +14,7 @@
  */
 
 import type { AgentEventEnvelope } from './agentEvent'
+import type { StatusScroll, StatusState } from './config/status'
 import type { HYEQueueItem } from './hyExpand'
 import type { MessageEventSend, TurnMessage } from './message'
 import type { Result } from './result'
@@ -147,3 +148,38 @@ export interface ExpandValidPathReq {
 /** 路径不存在算失败 原因直接给用户看 */
 export type ExpandValidPathRes = Result
 export type ExpandValidPathFun = (request: ExpandValidPathReq) => ExpandValidPathRes
+
+/** ====================  status  ==================== */
+
+// ========== 读整份生命周期状态
+export type StatusReadRes = Result<StatusState>
+export type StatusReadFun = () => StatusReadRes
+
+// ========== 打开会话 | 记入最近 10 条（去重置顶，保留已有滚动位置）
+export interface StatusSessionOpenReq {
+  conversationId: string
+}
+export type StatusSessionOpenRes = Result
+export type StatusSessionOpenFun = (request: StatusSessionOpenReq) => StatusSessionOpenRes
+
+// ========== 归档/失效 | 从最近 10 条移除，连同滚动位置
+export interface StatusSessionArchiveReq {
+  conversationId: string
+}
+export type StatusSessionArchiveRes = Result
+export type StatusSessionArchiveFun = (request: StatusSessionArchiveReq) => StatusSessionArchiveRes
+
+// ========== 更新聊天滚动位置 | scroll=null 表示跟随底部
+export interface StatusScrollUpdateReq {
+  conversationId: string
+  scroll: StatusScroll | null
+}
+export type StatusScrollUpdateRes = Result
+export type StatusScrollUpdateFun = (request: StatusScrollUpdateReq) => StatusScrollUpdateRes
+
+// ========== 聚焦分组 | 记入最近 5 个
+export interface StatusFocusGroupReq {
+  groupKey: string
+}
+export type StatusFocusGroupRes = Result
+export type StatusFocusGroupFun = (request: StatusFocusGroupReq) => StatusFocusGroupRes

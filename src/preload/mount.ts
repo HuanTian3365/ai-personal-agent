@@ -3,6 +3,7 @@ import { IPC } from '../shared/ipc'
 import agentApi from './api/agent'
 import expandApi from './api/expand'
 import conversationApi from './api/conversation'
+import statusApi from './api/status'
 
 /**
  * 暴露给渲染层的全部能力。
@@ -14,7 +15,8 @@ const api = {
   agent: agentApi,
   // conversationApi 是 { workspace, group, conversation }，展开后与原有扁平结构一致
   ...conversationApi,
-  expand: expandApi
+  expand: expandApi,
+  status: statusApi
 }
 
 export default api

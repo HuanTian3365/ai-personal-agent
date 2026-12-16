@@ -231,6 +231,80 @@ export function updateWindowState(next: StatusWindowState): void {
   scheduleStatusWrite()
 }
 
+function sameScroll(left: StatusScroll | undefined, right: StatusScroll | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right
+  return (
+    left.anchorKey === right.anchorKey &&
+    left.anchorTop === right.anchorTop &&
+    left.scrollTop === right.scrollTop
+  )
+}
+
+function sameRecentSessions(left: StatusRecentSession[], right: StatusRecentSession[]): boolean {
+  if (left.length !== right.length) return false
+  return left.every((item, index) => {
+    const other = right[index]
+    return (
+      other !== undefined &&
+      item.conversationId === other.conversationId &&
+      sameScroll(item.scroll, other.scroll)
+    )
+  })
+}
+
+/** 打开会话：移到最近 10 条最前；已存在则保留它的滚动位置。 */
+export function statusSessionOpen(conversationId: string): void {
+  const existing = state.recentSessions.find((item) => item.conversationId === conversationId)
+  const rest = state.recentSessions.filter((item) => item.conversationId !== conversationId)
+  const recentSessions = [existing ?? { conversationId }, ...rest].slice(0, MAX_RECENT_SESSIONS)
+  if (sameRecentSessions(state.recentSessions, recentSessions)) return
+  state = { ...state, recentSessions }
+  scheduleStatusWrite()
+}
+
+/** 归档 / 失效：从最近 10 条移除，连同滚动位置。 */
+export function statusSessionArchive(conversationId: string): void {
+  const recentSessions = state.recentSessions.filter(
+    (item) => item.conversationId !== conversationId
+  )
+  if (recentSessions.length === state.recentSessions.length) return
+  state = { ...state, recentSessions }
+  scheduleStatusWrite()
+}
+
+/**
+ * 更新会话的聊天滚动位置；`scroll = null` 表示跟随底部（删掉 scroll）。
+ * 只更新已记录在最近 10 条里的会话——未记录的会话（草稿、归档会话）不写入。
+ */
+export function statusScrollUpdate(conversationId: string, scroll: StatusScroll | null): void {
+  const index = state.recentSessions.findIndex((item) => item.conversationId === conversationId)
+  if (index === -1) return
+  const current = state.recentSessions[index]
+  if (current === undefined) return
+  const next: StatusRecentSession =
+    scroll === null ? { conversationId } : { conversationId, scroll }
+  if (sameScroll(current.scroll, next.scroll)) return
+  const recentSessions = state.recentSessions.map((item, at) => (at === index ? next : item))
+  state = { ...state, recentSessions }
+  scheduleStatusWrite()
+}
+
+/** 聚焦分组：移到最近 5 个最前，去重。 */
+export function statusFocusGroup(groupKey: string): void {
+  const focusedGroups = [groupKey, ...state.focusedGroups.filter((key) => key !== groupKey)].slice(
+    0,
+    MAX_FOCUSED_GROUPS
+  )
+  if (
+    focusedGroups.length === state.focusedGroups.length &&
+    focusedGroups.every((key, index) => key === state.focusedGroups[index])
+  ) {
+    return
+  }
+  state = { ...state, focusedGroups }
+  scheduleStatusWrite()
+}
+
 function scheduleStatusWrite(delay = SAVE_DELAY_MS): void {
   if (saveTimer !== null) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
