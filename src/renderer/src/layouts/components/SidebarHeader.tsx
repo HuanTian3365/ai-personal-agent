@@ -8,20 +8,32 @@ import { Plus } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router'
 import iconUrl from '@renderer/assets/icon.png'
 import { draftPath } from '@renderer/lib/draft'
+import { focusGroup } from '@renderer/lib/statusFocus'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
   isLoading: boolean
-  /** 未分组草稿落在哪个默认分组 | 取 sections[0] 的默认分组 key */
-  defaultGroupKey: string | null
+  /** 当前聚焦分组 key（解析后）| null = 没有可用分组 */
+  focusedGroupKey: string | null
+  /** 当前聚焦分组是否展开 */
+  focusedGroupOpen: boolean
+  /** 展开当前聚焦分组 */
+  onExpandFocusedGroup: () => void
 }
 
-export default function SidebarHeader({ isLoading, defaultGroupKey }: Props): React.JSX.Element {
+export default function SidebarHeader({
+  isLoading,
+  focusedGroupKey,
+  focusedGroupOpen,
+  onExpandFocusedGroup
+}: Props): React.JSX.Element {
   const navigate = useNavigate()
 
-  /** 新建一条未分组对话 | 只开草稿页，不写库，发送时才落库 */
+  /** 新建一条对话 | 落在当前聚焦分组下；收起则自动展开；只开草稿页，不写库 */
   function handleCreate(): void {
-    navigate(draftPath(defaultGroupKey))
+    if (focusedGroupKey !== null) void focusGroup(focusedGroupKey)
+    if (!focusedGroupOpen) onExpandFocusedGroup()
+    navigate(draftPath(focusedGroupKey))
   }
 
   return (

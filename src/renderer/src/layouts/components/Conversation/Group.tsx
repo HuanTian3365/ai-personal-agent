@@ -30,6 +30,7 @@ import { Button } from '@renderer/components/ui/button'
 import { conversationApi } from '@renderer/lib/ipc'
 import { draftPath } from '@renderer/lib/draft'
 import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
+import { focusGroup } from '@renderer/lib/statusFocus'
 import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
@@ -249,6 +250,7 @@ export default function Group({
    */
   function handleCreateConversation(): void {
     if (!group.isOpen) void onGroupExpand({ id: group.key, open: true })
+    void focusGroup(group.key)
     navigate(draftPath(group.key))
   }
 

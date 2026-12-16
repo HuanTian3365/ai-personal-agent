@@ -1,6 +1,7 @@
 import { agentApi, conversationApi, statusApi } from '@renderer/lib/ipc'
 import { useMcpBridge } from '@renderer/mcp/bridge'
 import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
+import { focusGroup, groupKeyOfConversation } from '@renderer/lib/statusFocus'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -261,9 +262,12 @@ export function useTurns(
        */
       if (res.success && wasDraft) {
         const info = await conversationApi.conversationInfo({ id: targetId })
-        if (info.success) setConversation(info.data)
-        // 草稿首次发送落库后就是真会话：这时才进最近 10 条
-        void statusApi.sessionOpen({ conversationId: targetId })
+        if (info.success) {
+          setConversation(info.data)
+          // 草稿首次发送落库后就是真会话：进最近 10 条，并聚焦它所属的分组
+          void statusApi.sessionOpen({ conversationId: targetId })
+          void focusGroup(groupKeyOfConversation(info.data))
+        }
       }
       // 受理失败（草稿分组已删、入参非法等）：main 已给可显示文案，弹出来别静默
       if (!res.success) {
