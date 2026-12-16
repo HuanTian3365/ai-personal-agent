@@ -10,6 +10,13 @@
 import { mkdir, lstat, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import type {
+  StatusRecentSession,
+  StatusScroll,
+  StatusState,
+  StatusWindowBounds,
+  StatusWindowState
+} from '@shared/types/config/status'
 import { paths } from '../paths'
 
 export const STATUS_VERSION = 1
@@ -20,38 +27,6 @@ const MAX_FOCUSED_GROUPS = 5
 const SAVE_DELAY_MS = 300
 const WINDOWS_TRANSIENT_RENAME_ERRORS = new Set(['EACCES', 'EBUSY', 'EPERM'])
 const WINDOWS_RENAME_RETRY_DELAYS_MS = [20, 40, 80]
-
-export interface StatusWindowBounds {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export interface StatusWindowState {
-  /** null = 没有窗口记录，启动时用默认位置 */
-  bounds: StatusWindowBounds | null
-  maximized: boolean
-}
-
-export interface StatusScroll {
-  anchorKey: string
-  anchorTop: number
-  scrollTop: number
-}
-
-export interface StatusRecentSession {
-  conversationId: string
-  /** 缺省 = 跟随底部 */
-  scroll?: StatusScroll
-}
-
-export interface StatusState {
-  version: typeof STATUS_VERSION
-  window: StatusWindowState
-  recentSessions: StatusRecentSession[]
-  focusedGroups: string[]
-}
 
 export function emptyStatus(): StatusState {
   return {

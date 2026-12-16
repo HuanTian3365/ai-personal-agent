@@ -13,17 +13,18 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { ModelConfig } from '@shared/types/config/config'
 import { paths } from '../paths'
 
 /** 需要的字段，名字与 core 读的 env 变量一致（见 core/llm/model.ts） */
-const KEYS = ['API_URL', 'API_KEY', 'API_MODEL'] as const
-type ConfigKey = (typeof KEYS)[number]
+const KEYS: readonly (keyof ModelConfig)[] = ['API_URL', 'API_KEY', 'API_MODEL']
+type ConfigKey = keyof ModelConfig
 
 /** 配置文件路径：`~/.huanyu/config.json`，开发时 `~/.huanyu-dev/config.json` */
 export const CONFIG_PATH = join(paths.home, 'config.json')
 
 /** 首次启动写出来的模板，字段留空等用户填 */
-function template(): Record<ConfigKey, string> {
+function template(): ModelConfig {
   return { API_URL: '', API_KEY: '', API_MODEL: '' }
 }
 

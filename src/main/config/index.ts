@@ -18,13 +18,14 @@ export {
   updateWindowState,
   flushStatus
 } from './file/status'
+export type { ModelConfig } from '@shared/types/config/config'
 export type {
   StatusState,
   StatusWindowState,
   StatusWindowBounds,
   StatusRecentSession,
   StatusScroll
-} from './file/status'
+} from '@shared/types/config/status'
 
 /**
  * 按顺序加载所有配置。必须在 `ensureDirs()` 之后调用——要保证用户数据目录已存在。
