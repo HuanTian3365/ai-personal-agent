@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
-import { agentApi, conversationApi, expandApi } from '@renderer/lib/ipc'
+import { agentApi, conversationApi, expandApi, statusApi } from '@renderer/lib/ipc'
 import type {
   ConversationArchiveFun,
   ConversationForkFun,
@@ -337,11 +337,16 @@ export function useConversationList(): UseWorkspaceListResult {
     [conversations]
   )
 
-  /** 归档 | 成功就整棵重拉：被归档的行由 buildWorkspaceSections 滤掉 */
+  /** 归档 | 成功就整棵重拉：被归档的行由 buildWorkspaceSections 滤掉；归档的会话同时从最近记录移除 */
   const conversationArchive = useCallback<ToAsync<ConversationArchiveFun>>(
     async (request) => {
       const res = await conversationApi.conversationArchive(request)
-      if (res.success) await refresh()
+      if (res.success) {
+        if (request.archived) {
+          await statusApi.sessionArchive({ conversationId: request.id })
+        }
+        await refresh()
+      }
       return res
     },
     [refresh]

@@ -1,6 +1,8 @@
-import { agentApi, conversationApi } from '@renderer/lib/ipc'
+import { agentApi, conversationApi, statusApi } from '@renderer/lib/ipc'
 import { useMcpBridge } from '@renderer/mcp/bridge'
+import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import type { TurnMessageBlock, TMReasoning, TurnMessage } from '@shared/types/message'
 import type { MessageEventSend } from '@shared/types/message'
@@ -70,6 +72,7 @@ export function useTurns(
 
   /** 测试桥(MCP) | 业务逻辑全在 mcp/bridge，这里只给状态、让它在实时回调里派发 */
   const mcpBridge = useMcpBridge({ conversationId, isReplying, isSending, queue, conversation })
+  const navigate = useNavigate()
 
   /** 当前对话ID */
   const currentIdRef = useRef(conversationId)
@@ -259,10 +262,16 @@ export function useTurns(
       if (res.success && wasDraft) {
         const info = await conversationApi.conversationInfo({ id: targetId })
         if (info.success) setConversation(info.data)
+        // 草稿首次发送落库后就是真会话：这时才进最近 10 条
+        void statusApi.sessionOpen({ conversationId: targetId })
       }
       // 受理失败（草稿分组已删、入参非法等）：main 已给可显示文案，弹出来别静默
       if (!res.success) {
-        toast.error(res.error)
+        if (wasDraft && res.error.startsWith('分组不存在')) {
+          await fallbackToRecentSession(navigate)
+        } else {
+          toast.error(res.error)
+        }
         return false
       }
       return true

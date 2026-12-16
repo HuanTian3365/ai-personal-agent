@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
 import ChatHeader from './components/ChatHeader'
 import TurnList from './components/TurnList'
 import { useTurns } from './hooks/useTurns'
@@ -13,6 +14,7 @@ import InputQueue from './components/InputQueue'
  * 设计见 docs/99-归档/计划/04.已完成-排队与插队/V1/01.开发.md
  */
 export default function ChatIndex(): React.JSX.Element {
+  const navigate = useNavigate()
   const { conversationId } = useParams<{ conversationId: string }>()
   /**
    * 草稿的归属分组 | 真会话没有这个 query 所以是 null
@@ -35,14 +37,18 @@ export default function ChatIndex(): React.JSX.Element {
     removeQueue
   } = useTurns(conversationId ?? null, draftGroupKey)
 
-  // 无轮错误（读历史/会话失败）用轻提示：带「确定」按钮、不自动消失；「会话不存在」未来由会话记录回退接管
+  // 无轮错误（读历史/会话失败）用轻提示：带「确定」按钮、不自动消失；「会话不存在」由会话记录回退接管
   useEffect(() => {
     if (error === null) return
+    if (error === '会话不存在') {
+      void fallbackToRecentSession(navigate)
+      return
+    }
     const id = toast.error(error, {
       duration: Infinity,
       action: { label: '确定', onClick: () => toast.dismiss(id) }
     })
-  }, [error])
+  }, [error, navigate])
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">

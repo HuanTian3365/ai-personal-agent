@@ -29,6 +29,7 @@ import {
 import { Button } from '@renderer/components/ui/button'
 import { conversationApi } from '@renderer/lib/ipc'
 import { draftPath } from '@renderer/lib/draft'
+import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
 import { toast } from 'sonner'
 import GroupRename from './GroupRename'
 import GroupDelete from './GroupDelete'
@@ -225,7 +226,9 @@ export default function Group({
       toast.error(res.error)
       return
     }
-    if (next && location.pathname === `/chat/${id}`) navigate('/')
+    if (next && location.pathname === `/chat/${id}`) {
+      await fallbackToRecentSession(navigate)
+    }
   }
 
   /** 分叉 | 建好直接跳到副本，它是空的就停在欢迎页 */
