@@ -269,7 +269,7 @@ export default function Group({
     }
   }
 
-  // 「只显示已归档」下整组是否渲染由 WorkspaceGroupList 决定（它要同步 sortableIds），这里不再判
+  // 分组恒定显示：筛选只筛组内会话，整组不隐藏；没有可见会话时展开为空
 
   return (
     <SidebarMenuItem

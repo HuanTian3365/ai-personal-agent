@@ -72,21 +72,14 @@ export default function WorkspaceGroupList({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   /**
-   * 真正渲染的分组
+   * 可拖的分组 | 顺序即界面顺序 | 默认分组不参与
    *
-   * 「只显示已归档」下，组里一条归档都没有就整组不渲染——
-   * 连分组标题也不留，否则侧栏全是空壳。
-   * 这个判断必须在这里做：它同时决定 sortableIds，不然列表里会有注册了却没 DOM 的项。
+   * 分组恒定显示，不随归档筛选隐藏；sortableIds 必须覆盖所有会渲染的普通分组，
+   * 否则拖拽时没有落点或注册出没有 DOM 的项。
    */
-  const visibleGroups = React.useMemo(() => {
-    if (archiveFilter !== 'only') return groups
-    return groups.filter((group) => group.conversations.some((c) => c.archivedFlag))
-  }, [groups, archiveFilter])
-
-  /** 可拖的分组 | 顺序即界面顺序 | 默认分组不参与 */
   const sortableIds = React.useMemo(
-    () => visibleGroups.filter((group) => !group.isDefault).map((group) => group.key),
-    [visibleGroups]
+    () => groups.filter((group) => !group.isDefault).map((group) => group.key),
+    [groups]
   )
 
   /** 松手 | 算出新顺序整体提交 不做「移动到某处」的增量语义 */
@@ -112,7 +105,7 @@ export default function WorkspaceGroupList({
       onDragEnd={handleGroupDragEnd}
     >
       <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-        {visibleGroups.map((group) => (
+        {groups.map((group) => (
           <Group
             key={group.key}
             workspaceId={workspaceId}
