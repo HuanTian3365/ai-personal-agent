@@ -7,9 +7,24 @@
  * 和 `ipc/index.ts` 一个路子：这里只做编排，不写读文件的细节。
  */
 import { loadConfig } from './file/config'
+import { initStatus } from './file/status'
 
 /** 配置文件路径：`~/.huanyu/config.json`，开发时 `~/.huanyu-dev/config.json` */
 export { CONFIG_PATH } from './file/config'
+export {
+  STATUS_PATH,
+  getStatus,
+  getWindowState,
+  updateWindowState,
+  flushStatus
+} from './file/status'
+export type {
+  StatusState,
+  StatusWindowState,
+  StatusWindowBounds,
+  StatusRecentSession,
+  StatusScroll
+} from './file/status'
 
 /**
  * 按顺序加载所有配置。必须在 `ensureDirs()` 之后调用——要保证用户数据目录已存在。
@@ -19,4 +34,5 @@ export { CONFIG_PATH } from './file/config'
  */
 export async function initConfig(): Promise<void> {
   await loadConfig()
+  await initStatus()
 }
