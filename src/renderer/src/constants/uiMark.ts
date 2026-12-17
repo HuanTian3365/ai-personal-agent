@@ -221,6 +221,8 @@ export const UI_ROLES = {
   composerPanel: 'composer-panel',
   /** 聊天页 tab 条 */
   chatTabList: 'chat-tab-list',
+  /** 新会话 hero 区（logo + 标题；输入框在它下方） */
+  chatHero: 'chat-hero',
   /** 弹窗面板 | 四个弹窗共用，靠内部 submit action 区分 */
   dialogPanel: 'dialog-panel'
 } as const

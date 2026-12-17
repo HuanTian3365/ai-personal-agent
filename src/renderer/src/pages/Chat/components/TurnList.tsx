@@ -4,6 +4,7 @@ import { useTurnScroll } from '../hooks/useTurnScroll'
 import { ArrowDownIcon } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
+import { cn } from 'cn'
 
 interface Props {
   turns: TurnMessage[]
@@ -13,6 +14,8 @@ interface Props {
   conversationId?: string | null
   /** 历史是否加载完成 | 滚动位置恢复要等它 */
   ready?: boolean
+  /** 空会话 hero：内容居中、输入区不贴底（header 由 Chat 页折叠） */
+  hero?: boolean
   children?: React.ReactNode
 }
 
@@ -22,6 +25,7 @@ export default function TurnList({
   follow = false,
   conversationId = null,
   ready = true,
+  hero = false,
   children
 }: Props): React.JSX.Element {
   const { viewportRef, contentRef, showButton, handleScroll, scrollToBottom } = useTurnScroll({
@@ -37,7 +41,10 @@ export default function TurnList({
       className="scrollbar-subtle h-full overflow-y-auto overscroll-contain pt-4"
       data-role={UI_ROLES.turnList}
     >
-      <div ref={contentRef} className="flex min-h-full flex-col gap-3 px-10">
+      <div
+        ref={contentRef}
+        className={cn('flex min-h-full flex-col gap-3 px-10', hero && 'justify-center')}
+      >
         {turns.map((turn, index) => (
           <div
             key={turn.id}
@@ -48,8 +55,14 @@ export default function TurnList({
             <TurnItem turn={turn} isLast={index === turns.length - 1} />
           </div>
         ))}
-        <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
-          <ScrollToBottomButton visible={showButton} onClick={() => scrollToBottom()} />
+        <div
+          className={cn(
+            hero
+              ? '-mx-10 px-10 pb-16'
+              : 'sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5'
+          )}
+        >
+          {!hero && <ScrollToBottomButton visible={showButton} onClick={() => scrollToBottom()} />}
           {children}
         </div>
       </div>
