@@ -183,3 +183,11 @@ export interface StatusFocusGroupReq {
 }
 export type StatusFocusGroupRes = Result
 export type StatusFocusGroupFun = (request: StatusFocusGroupReq) => StatusFocusGroupRes
+
+// ========== 侧边栏展开状态/宽度
+export interface StatusSidebarUpdateReq {
+  open?: boolean
+  width?: number
+}
+export type StatusSidebarUpdateRes = Result
+export type StatusSidebarUpdateFun = (request: StatusSidebarUpdateReq) => StatusSidebarUpdateRes

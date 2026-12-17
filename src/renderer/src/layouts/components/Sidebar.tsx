@@ -13,10 +13,12 @@ import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 export default function Sidebar({
   sidebarWidth,
-  onSidebarWidthChange
+  onSidebarWidthChange,
+  onSidebarWidthCommit
 }: {
   sidebarWidth: number
   onSidebarWidthChange: (width: number) => void
+  onSidebarWidthCommit: (width: number) => void
 }): React.JSX.Element {
   const {
     sections,
@@ -89,7 +91,11 @@ export default function Sidebar({
       />
       <SidebarFooter />
       <SidebarRail data-action={UI_ACTIONS.sidebarToggle.name} />
-      <SidebarResizeHandle width={sidebarWidth} onWidthChange={onSidebarWidthChange} />
+      <SidebarResizeHandle
+        width={sidebarWidth}
+        onWidthChange={onSidebarWidthChange}
+        onWidthCommit={onSidebarWidthCommit}
+      />
     </SidebarShell>
   )
 }

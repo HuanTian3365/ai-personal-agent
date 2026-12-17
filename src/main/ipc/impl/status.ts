@@ -4,7 +4,8 @@ import {
   statusFocusGroup,
   statusScrollUpdate,
   statusSessionArchive,
-  statusSessionOpen
+  statusSessionOpen,
+  updateSidebarState
 } from '../../config'
 import { objectInput } from '@main/utils/input'
 import type { StatusScroll } from '@shared/types/config/status'
@@ -77,6 +78,23 @@ export default function registerStatusIpc(ipcMain: Electron.IpcMain): void {
       return { success: false, error: '分组key不合法' }
     }
     statusFocusGroup(groupKey)
+    return { success: true, data: undefined }
+  })
+
+  ipcMain.handle(IPC.status.sidebarUpdate, (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { open, width } = fields
+    if (open === undefined && width === undefined) {
+      return { success: false, error: '至少要给 open 或 width' }
+    }
+    if (open !== undefined && typeof open !== 'boolean') {
+      return { success: false, error: '展开状态必须是布尔值' }
+    }
+    if (width !== undefined && (typeof width !== 'number' || !Number.isFinite(width))) {
+      return { success: false, error: '侧边栏宽度不合法' }
+    }
+    updateSidebarState({ open, width })
     return { success: true, data: undefined }
   })
 }

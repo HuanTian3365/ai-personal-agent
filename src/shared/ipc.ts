@@ -78,6 +78,8 @@ export const IPC = {
     /** 更新聊天滚动位置 | scroll=null 表示跟随底部 */
     scrollUpdate: 'status:scrollUpdate',
     /** 聚焦分组 | 记入最近 5 个 */
-    focusGroup: 'status:focusGroup'
+    focusGroup: 'status:focusGroup',
+    /** 侧边栏展开状态/宽度 */
+    sidebarUpdate: 'status:sidebarUpdate'
   }
 } as const

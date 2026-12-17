@@ -15,7 +15,9 @@ export {
   STATUS_PATH,
   getStatus,
   getWindowState,
+  getSidebarState,
   updateWindowState,
+  updateSidebarState,
   statusSessionOpen,
   statusSessionArchive,
   statusScrollUpdate,
@@ -28,7 +30,8 @@ export type {
   StatusWindowState,
   StatusWindowBounds,
   StatusRecentSession,
-  StatusScroll
+  StatusScroll,
+  StatusSidebarState
 } from '@shared/types/config/status'
 
 /**

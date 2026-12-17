@@ -35,6 +35,7 @@ import type {
   StatusScrollUpdateReq,
   StatusSessionArchiveReq,
   StatusSessionOpenReq,
+  StatusSidebarUpdateReq,
   WorkspaceUpdateViewReq
 } from '@shared/types/ipcContract'
 import type { AgentEventEnvelope } from '@shared/types/agentEvent'
@@ -117,5 +118,7 @@ export const statusApi = {
   /** 更新聊天滚动位置 | scroll=null 表示跟随底部 */
   scrollUpdate: (request: StatusScrollUpdateReq) => window.api.status.scrollUpdate(request),
   /** 聚焦分组 | 记入最近 5 个 */
-  focusGroup: (request: StatusFocusGroupReq) => window.api.status.focusGroup(request)
+  focusGroup: (request: StatusFocusGroupReq) => window.api.status.focusGroup(request),
+  /** 侧边栏展开状态/宽度 */
+  sidebarUpdate: (request: StatusSidebarUpdateReq) => window.api.status.sidebarUpdate(request)
 }

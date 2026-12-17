@@ -9,7 +9,9 @@ import type {
   StatusSessionArchiveReq,
   StatusSessionArchiveRes,
   StatusSessionOpenReq,
-  StatusSessionOpenRes
+  StatusSessionOpenRes,
+  StatusSidebarUpdateReq,
+  StatusSidebarUpdateRes
 } from '@shared/types/ipcContract'
 
 /** 生命周期状态通道 | 入参统一一个对象，返回 Result */
@@ -22,7 +24,9 @@ const statusApi = {
   scrollUpdate: (request: StatusScrollUpdateReq): Promise<StatusScrollUpdateRes> =>
     ipcRenderer.invoke(IPC.status.scrollUpdate, request),
   focusGroup: (request: StatusFocusGroupReq): Promise<StatusFocusGroupRes> =>
-    ipcRenderer.invoke(IPC.status.focusGroup, request)
+    ipcRenderer.invoke(IPC.status.focusGroup, request),
+  sidebarUpdate: (request: StatusSidebarUpdateReq): Promise<StatusSidebarUpdateRes> =>
+    ipcRenderer.invoke(IPC.status.sidebarUpdate, request)
 }
 
 export default statusApi

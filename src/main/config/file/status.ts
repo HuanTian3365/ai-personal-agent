@@ -13,9 +13,15 @@ import { randomUUID } from 'node:crypto'
 import type {
   StatusRecentSession,
   StatusScroll,
+  StatusSidebarState,
   StatusState,
   StatusWindowBounds,
   StatusWindowState
+} from '@shared/types/config/status'
+import {
+  SIDEBAR_WIDTH_DEFAULT,
+  SIDEBAR_WIDTH_MAX,
+  SIDEBAR_WIDTH_MIN
 } from '@shared/types/config/status'
 import { paths } from '../paths'
 
@@ -33,7 +39,8 @@ export function emptyStatus(): StatusState {
     version: STATUS_VERSION,
     window: { bounds: null, maximized: false },
     recentSessions: [],
-    focusedGroups: []
+    focusedGroups: [],
+    sidebar: { open: true, width: SIDEBAR_WIDTH_DEFAULT }
   }
 }
 
@@ -113,6 +120,24 @@ function parseFocusedGroups(value: unknown): string[] {
   return groups
 }
 
+function clampSidebarWidth(width: number): number {
+  return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(width)))
+}
+
+function parseSidebar(value: unknown): StatusSidebarState {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { open: true, width: SIDEBAR_WIDTH_DEFAULT }
+  }
+  const source = value as Record<string, unknown>
+  return {
+    open: typeof source.open === 'boolean' ? source.open : true,
+    width:
+      typeof source.width === 'number' && Number.isFinite(source.width)
+        ? clampSidebarWidth(source.width)
+        : SIDEBAR_WIDTH_DEFAULT
+  }
+}
+
 /** 解析整份状态；顶层坏或版本不认识直接抛，字段级非法丢该字段用默认。 */
 export function parseStatus(value: unknown): StatusState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -126,7 +151,8 @@ export function parseStatus(value: unknown): StatusState {
     version: STATUS_VERSION,
     window: parseWindow(source.window),
     recentSessions: parseRecentSessions(source.recentSessions),
-    focusedGroups: parseFocusedGroups(source.focusedGroups)
+    focusedGroups: parseFocusedGroups(source.focusedGroups),
+    sidebar: parseSidebar(source.sidebar)
   }
 }
 
@@ -141,7 +167,8 @@ export function serializeStatus(state: StatusState): string {
       version: STATUS_VERSION,
       window,
       recentSessions: state.recentSessions,
-      focusedGroups: state.focusedGroups
+      focusedGroups: state.focusedGroups,
+      sidebar: state.sidebar
     },
     null,
     2
@@ -213,6 +240,10 @@ export function getWindowState(): StatusWindowState {
   return state.window
 }
 
+export function getSidebarState(): StatusSidebarState {
+  return state.sidebar
+}
+
 function sameWindowState(left: StatusWindowState, right: StatusWindowState): boolean {
   if (left.maximized !== right.maximized) return false
   if (left.bounds === null || right.bounds === null) return left.bounds === right.bounds
@@ -228,6 +259,17 @@ function sameWindowState(left: StatusWindowState, right: StatusWindowState): boo
 export function updateWindowState(next: StatusWindowState): void {
   if (sameWindowState(state.window, next)) return
   state = { ...state, window: next }
+  scheduleStatusWrite()
+}
+
+/** 侧边栏展开状态/宽度变化：更新内存并安排防抖写盘。 */
+export function updateSidebarState(patch: { open?: boolean; width?: number }): void {
+  const next: StatusSidebarState = {
+    open: patch.open ?? state.sidebar.open,
+    width: patch.width === undefined ? state.sidebar.width : clampSidebarWidth(patch.width)
+  }
+  if (next.open === state.sidebar.open && next.width === state.sidebar.width) return
+  state = { ...state, sidebar: next }
   scheduleStatusWrite()
 }
 
