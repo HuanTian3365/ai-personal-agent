@@ -118,6 +118,10 @@ export const UI_ACTIONS = {
   sidebarToggle: {
     name: 'sidebar-toggle'
   },
+  /** 侧栏宽度拖拽条 */
+  sidebarResize: {
+    name: 'sidebar-resize'
+  },
   /** 聊天页 tab | 值走 data-tab */
   chatTabSelect: {
     name: 'chat-tab-select'

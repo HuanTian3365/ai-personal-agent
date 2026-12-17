@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Sidebar as SidebarShell, SidebarRail } from '@renderer/components/ui/sidebar'
 import SidebarFooter from './SidebarFooter'
 import SidebarHeader from './SidebarHeader'
+import SidebarResizeHandle from './SidebarResizeHandle'
 import Workspace from './Conversation/Workspace'
 import { useConversationList } from '@renderer/hooks/useConversationList'
 import { useFocusedGroups } from '@renderer/lib/statusFocus'
@@ -10,7 +11,13 @@ import type { HYWorkspace } from '@shared/types/hyEntity'
 import CreateGroupDialog from './Conversation/GroupCreate'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
-export default function Sidebar(): React.JSX.Element {
+export default function Sidebar({
+  sidebarWidth,
+  onSidebarWidthChange
+}: {
+  sidebarWidth: number
+  onSidebarWidthChange: (width: number) => void
+}): React.JSX.Element {
   const {
     sections,
     isLoading,
@@ -82,6 +89,7 @@ export default function Sidebar(): React.JSX.Element {
       />
       <SidebarFooter />
       <SidebarRail data-action={UI_ACTIONS.sidebarToggle.name} />
+      <SidebarResizeHandle width={sidebarWidth} onWidthChange={onSidebarWidthChange} />
     </SidebarShell>
   )
 }
