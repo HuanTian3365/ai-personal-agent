@@ -1,25 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { SidebarInset, SidebarProvider } from '@renderer/components/ui/sidebar'
 import Sidebar from './components/Sidebar'
-import { SIDEBAR_WIDTH_DEFAULT } from '@shared/types/config/status'
 import { statusApi } from '@renderer/lib/ipc'
+import { getInitialSidebarState } from '@renderer/lib/sidebarBoot'
 import { Outlet } from 'react-router'
 import { useStatusLifecycle } from '@renderer/hooks/useStatusLifecycle'
 
 export default function RootLayout(): React.JSX.Element {
   useStatusLifecycle()
-  const [sidebar, setSidebar] = useState({ open: true, width: SIDEBAR_WIDTH_DEFAULT })
-
-  useEffect(() => {
-    let cancelled = false
-    void statusApi.read().then((res) => {
-      if (cancelled || !res.success) return
-      setSidebar({ open: res.data.sidebar.open, width: res.data.sidebar.width })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const [sidebar, setSidebar] = useState(() => getInitialSidebarState())
 
   function handleOpenChange(open: boolean): void {
     setSidebar((prev) => ({ ...prev, open }))
