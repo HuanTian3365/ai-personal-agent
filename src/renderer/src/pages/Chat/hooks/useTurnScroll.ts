@@ -136,8 +136,8 @@ export function useTurnScroll({
     }, SAVE_DELAY_MS)
   }, [saveScroll])
 
-  /** 滚到底部 | auto立即 smooth平滑 */
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+  /** 滚到底部 | 默认瞬时：平滑滚动期间中间 scroll 事件会误判“离开底部”，见 R-3 */
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = viewportRef.current
     if (!el) return
     atBottomRef.current = true
@@ -168,6 +168,8 @@ export function useTurnScroll({
     if (!el || !content) return
     const ro = new ResizeObserver(() => {
       if (atBottomRef.current) el.scrollTop = el.scrollHeight
+      // 内容变高不一定触发 scroll 事件；这里补算一次，避免按钮显隐卡住
+      setShowButton(el.scrollHeight - el.scrollTop - el.clientHeight > BUTTON_THRESHOLD)
     })
     ro.observe(content)
     return () => ro.disconnect()
