@@ -291,7 +291,11 @@ export default function Group({
     >
       <Collapsible
         open={group.isOpen}
-        onOpenChange={(open) => void onGroupExpand({ id: group.key, open })}
+        onOpenChange={(open) => {
+          void onGroupExpand({ id: group.key, open })
+          // 点分组标题（展开或收起）都视为「激活」它：草稿分组被删时要靠这份记录找上一个分组
+          void focusGroup(group.key)
+        }}
       >
         {/* 右侧要放两个按钮 给标题留够空间 否则长标题钻到按钮下面
             拖动只从这一行起手：listeners 挂整块会和行内对话的拖动抢指针 */}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { HYConversation, HYGroup, HYWorkspace } from '@shared/types/hyEntity'
 import { agentApi, conversationApi, expandApi, statusApi } from '@renderer/lib/ipc'
+import { focusGroup, resolveFallbackGroupKey } from '@renderer/lib/statusFocus'
 import type {
   ConversationArchiveFun,
   ConversationForkFun,
@@ -97,6 +98,7 @@ export interface WorkspaceSection {
  */
 export function useConversationList(): UseWorkspaceListResult {
   const location = useLocation()
+  const navigate = useNavigate()
   // 工作区|分组|对话
   const [workspaces, setWorkspaces] = useState<HYWorkspace[]>([])
   const [groups, setGroups] = useState<HYGroup[]>([])
@@ -250,11 +252,32 @@ export function useConversationList(): UseWorkspaceListResult {
   const groupDelete = useCallback<ToAsync<GroupDeleteFun>>(
     async (request) => {
       const res = await conversationApi.groupDelete(request)
+      if (!res.success) return res
+      /**
+       * 当前页是「这个分组的草稿」时，删组后草稿不能消失：
+       * 立刻迁到上一个活跃组（全失效到第一个工作区未分组），并把路由 query 改过去。
+       */
+      const match = /^\/chat\/([^/]+)\/?$/.exec(location.pathname)
+      const draftId = match?.[1]
+      const draftGroupKey = new URLSearchParams(location.search).get('groupKey')
+      const isDraft = draftId !== undefined && !conversations.some((row) => row.id === draftId)
+      if (isDraft && draftGroupKey === request.id) {
+        const fallbackGroupKey = await resolveFallbackGroupKey(request.id)
+        if (fallbackGroupKey === null) {
+          navigate('/', { replace: true })
+        } else {
+          void focusGroup(fallbackGroupKey)
+          // 保留原草稿 id，只把归属分组换掉；重新 draftPath 会生成新 id，草稿内容会丢
+          navigate(`/chat/${draftId}?groupKey=${encodeURIComponent(fallbackGroupKey)}`, {
+            replace: true
+          })
+        }
+      }
       // 删成功后整棵树要重拉 组内会话已落到未分组 侧栏位置会变
-      if (res.success) await refresh()
+      await refresh()
       return res
     },
-    [refresh]
+    [conversations, location.pathname, location.search, navigate, refresh]
   )
 
   /** 分组重排 */
