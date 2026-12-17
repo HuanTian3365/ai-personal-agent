@@ -15,6 +15,7 @@ import type {
   ProviderKind,
   ProviderModel,
   ProviderProtocol,
+  ProviderReasoningEffort,
   ProviderState
 } from '@shared/types/config/provider'
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from '@shared/types/config/provider'
@@ -51,6 +52,19 @@ function isProviderProtocol(value: unknown): value is ProviderProtocol {
   return typeof value === 'string' && (PROTOCOL_VALUES as readonly string[]).includes(value)
 }
 
+function parseReasoningEfforts(value: unknown): ProviderReasoningEffort[] {
+  if (!Array.isArray(value)) return []
+  const efforts: ProviderReasoningEffort[] = []
+  for (const item of value) {
+    if (!isRecord(item)) continue
+    if (typeof item.label !== 'string' || item.label.trim() === '') continue
+    if (item.value !== null && typeof item.value !== 'string') continue
+    const rawValue = typeof item.value === 'string' ? item.value.trim() : null
+    efforts.push({ label: item.label.trim(), value: rawValue === '' ? null : rawValue })
+  }
+  return efforts
+}
+
 function parseModel(value: unknown): ProviderModel | null {
   if (!isRecord(value)) return null
   if (typeof value.id !== 'string' || value.id.trim() === '') return null
@@ -60,6 +74,8 @@ function parseModel(value: unknown): ProviderModel | null {
   if (typeof value.alias === 'string' && value.alias.trim() !== '') model.alias = value.alias.trim()
   if (isPositiveNumber(value.contextWindow)) model.contextWindow = value.contextWindow
   if (isPositiveNumber(value.maxTokens)) model.maxTokens = value.maxTokens
+  const reasoningEfforts = parseReasoningEfforts(value.reasoningEfforts)
+  if (reasoningEfforts.length > 0) model.reasoningEfforts = reasoningEfforts
   return model
 }
 
@@ -246,6 +262,17 @@ function validateEntry(entry: ProviderEntryInput): string | null {
     if (model.maxTokens !== undefined && !isPositiveNumber(model.maxTokens)) {
       return '模型最大输出不合法'
     }
+    if (model.reasoningEfforts !== undefined) {
+      if (!Array.isArray(model.reasoningEfforts)) return '思考强度不合法'
+      for (const effort of model.reasoningEfforts) {
+        if (typeof effort.label !== 'string' || effort.label.trim() === '') {
+          return '思考强度显示名不能为空'
+        }
+        if (effort.value !== null && typeof effort.value !== 'string') {
+          return '思考强度发送值不合法'
+        }
+      }
+    }
   }
   if (!isPositiveNumber(entry.defaultContextWindow)) return '默认上下文窗口不合法'
   if (!isPositiveNumber(entry.defaultMaxTokens)) return '默认最大输出不合法'
@@ -259,6 +286,14 @@ function normalizeModel(model: ProviderModel): ProviderModel {
   if (model.alias !== undefined && model.alias.trim() !== '') normalized.alias = model.alias.trim()
   if (model.contextWindow !== undefined) normalized.contextWindow = model.contextWindow
   if (model.maxTokens !== undefined) normalized.maxTokens = model.maxTokens
+  if (model.reasoningEfforts !== undefined) {
+    const efforts = model.reasoningEfforts.map((effort) => {
+      const value = effort.value === null ? null : effort.value.trim()
+      return { label: effort.label.trim(), value: value === '' ? null : value }
+    })
+    // 空列表 = 不支持思考强度，不写字段
+    if (efforts.length > 0) normalized.reasoningEfforts = efforts
+  }
   return normalized
 }
 

@@ -1,14 +1,21 @@
 import { IPC } from '../../../shared/ipc'
 import { providerDelete, providerList, providerSave } from '../../config'
+import { fetchProviderModels } from '@main/lib/providerClient'
 import { objectInput } from '@main/utils/input'
 import type {
   ProviderEntryInput,
   ProviderKind,
   ProviderModel,
-  ProviderProtocol
+  ProviderProtocol,
+  ProviderReasoningEffort
 } from '@shared/types/config/provider'
 
 const KIND_VALUES: readonly ProviderKind[] = ['llm', 'vision', 'audio']
+const PROTOCOL_VALUES: readonly ProviderProtocol[] = [
+  'openai-completions',
+  'openai-responses',
+  'anthropic-messages'
+]
 
 function readModels(value: unknown): ProviderModel[] | null {
   if (value === undefined || value === null) return []
@@ -32,6 +39,20 @@ function readModels(value: unknown): ProviderModel[] | null {
     ) {
       return null
     }
+    let reasoningEfforts: ProviderReasoningEffort[] | undefined
+    if (raw.reasoningEfforts !== undefined) {
+      if (!Array.isArray(raw.reasoningEfforts)) return null
+      reasoningEfforts = []
+      for (const effortRaw of raw.reasoningEfforts) {
+        if (effortRaw === null || typeof effortRaw !== 'object' || Array.isArray(effortRaw)) {
+          return null
+        }
+        const effort = effortRaw as Record<string, unknown>
+        if (typeof effort.label !== 'string') return null
+        if (effort.value !== null && typeof effort.value !== 'string') return null
+        reasoningEfforts.push({ label: effort.label, value: effort.value })
+      }
+    }
     const model: ProviderModel = {
       id: raw.id,
       name: typeof raw.name === 'string' ? raw.name : raw.id
@@ -39,6 +60,7 @@ function readModels(value: unknown): ProviderModel[] | null {
     if (typeof raw.alias === 'string') model.alias = raw.alias
     if (typeof raw.contextWindow === 'number') model.contextWindow = raw.contextWindow
     if (typeof raw.maxTokens === 'number') model.maxTokens = raw.maxTokens
+    if (reasoningEfforts !== undefined) model.reasoningEfforts = reasoningEfforts
     models.push(model)
   }
   return models
@@ -98,5 +120,31 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
       return { success: false, error: '配置id不合法' }
     }
     return providerDelete(id)
+  })
+
+  ipcMain.handle(IPC.provider.fetchModels, async (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const { protocol, baseUrl, apiKey } = fields
+    if (
+      typeof protocol !== 'string' ||
+      !(PROTOCOL_VALUES as readonly string[]).includes(protocol)
+    ) {
+      return { success: false, error: '协议不合法' }
+    }
+    if (typeof baseUrl !== 'string' || baseUrl.trim() === '') {
+      return { success: false, error: 'API 地址不能为空' }
+    }
+    if (!/^https?:\/\//.test(baseUrl.trim())) {
+      return { success: false, error: 'API 地址必须以 http:// 或 https:// 开头' }
+    }
+    if (apiKey !== undefined && typeof apiKey !== 'string') {
+      return { success: false, error: 'API 密钥不合法' }
+    }
+    return fetchProviderModels({
+      protocol: protocol as ProviderProtocol,
+      baseUrl: baseUrl.trim(),
+      apiKey: typeof apiKey === 'string' ? apiKey : ''
+    })
   })
 }

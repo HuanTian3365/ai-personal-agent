@@ -17,7 +17,7 @@ const MODEL_SECTIONS = [
 ] as const
 
 export default function ModelIndex(): React.JSX.Element {
-  const { providers, isLoading, loadError, save, remove } = useProviderConfig()
+  const { providers, isLoading, loadError, save, remove, fetchModels } = useProviderConfig()
   /** 新增 / 编辑弹窗开关与编辑对象（null = 新增） */
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<ProviderEntry | null>(null)
@@ -90,6 +90,7 @@ export default function ModelIndex(): React.JSX.Element {
         onOpenChange={setIsFormOpen}
         entry={editingEntry}
         onSubmit={handleSubmit}
+        onFetchModels={fetchModels}
       />
       <ModelProviderDeleteDialog
         key={`delete-${deleteKey}`}

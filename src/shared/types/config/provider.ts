@@ -16,6 +16,20 @@ export type ProviderKind = 'llm' | 'vision' | 'audio'
 /** 协议内部值 | 界面显示中文友好名（见 Model/protocols.ts） */
 export type ProviderProtocol = 'openai-completions' | 'openai-responses' | 'anthropic-messages'
 
+/** 一个思考强度档位 | label 界面显示名，value 真发给协议的值（null = 不传，服务端默认） */
+export interface ProviderReasoningEffort {
+  label: string
+  value: string | null
+}
+
+/** 新建模型默认带的思考强度预设（代码常量，不落盘） */
+export const DEFAULT_REASONING_EFFORTS: readonly ProviderReasoningEffort[] = [
+  { label: '默认', value: null },
+  { label: 'Low', value: 'low' },
+  { label: 'High', value: 'high' },
+  { label: 'Max', value: 'max' }
+]
+
 export interface ProviderModel {
   /** 模型名，发请求用；「复制模型 ID」复制它 */
   id: string
@@ -27,6 +41,8 @@ export interface ProviderModel {
   contextWindow?: number
   /** 可空；解析：模型 ?? provider ?? DEFAULT_MAX_TOKENS */
   maxTokens?: number
+  /** 可空；这个模型的思考强度选项列表；空 / 缺省 = 不支持思考强度 */
+  reasoningEfforts?: ProviderReasoningEffort[]
 }
 
 export interface ProviderEntry {

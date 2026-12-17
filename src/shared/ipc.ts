@@ -89,6 +89,8 @@ export const IPC = {
     /** 保存一条 | 按 id 替换或新增（id 为空 = 新增，main 生成） */
     save: 'provider:save',
     /** 按 id 删除一条 */
-    delete: 'provider:delete'
+    delete: 'provider:delete',
+    /** 按协议拉模型列表（不落盘） */
+    fetchModels: 'provider:fetchModels'
   }
 } as const

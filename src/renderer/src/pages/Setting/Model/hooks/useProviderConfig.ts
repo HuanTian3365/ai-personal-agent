@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { providerApi } from '@renderer/lib/ipc'
-import type { ProviderEntry, ProviderKind, ProviderProtocol } from '@shared/types/config/provider'
+import type {
+  ProviderEntry,
+  ProviderKind,
+  ProviderModel,
+  ProviderProtocol
+} from '@shared/types/config/provider'
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from '@shared/types/config/provider'
+import type { ProviderFetchModelsReq, ProviderFetchModelsRes } from '@shared/types/ipcContract'
 
 /** 弹窗表单提交的草稿 | id 为 null 表示新增 */
 export interface ProviderDraft {
@@ -10,6 +16,7 @@ export interface ProviderDraft {
   protocol: ProviderProtocol
   baseUrl: string
   apiKey: string
+  models: ProviderModel[]
 }
 
 export interface UseProviderConfigResult {
@@ -23,12 +30,14 @@ export interface UseProviderConfigResult {
   save: (kind: ProviderKind, draft: ProviderDraft) => Promise<string | null>
   /** 删除一条 | 成功返回 null，失败返回给用户看的错误文案 */
   remove: (id: string) => Promise<string | null>
+  /** 按协议拉模型列表 | 不落盘，直接转发 Result */
+  fetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
 }
 
 /**
- * 模型配置列表 / 保存 / 删除
+ * 模型配置列表 / 保存 / 删除 / 获取模型
  *
- * 本期范围：models 恒为空数组、provider 级默认值写默认常量（C / E 步才接表单）。
+ * provider 级默认值仍写默认常量（E 步才接表单）。
  */
 export function useProviderConfig(): UseProviderConfigResult {
   const [providers, setProviders] = useState<ProviderEntry[]>([])
@@ -62,7 +71,7 @@ export function useProviderConfig(): UseProviderConfigResult {
           protocol: draft.protocol,
           baseUrl: draft.baseUrl,
           apiKey: draft.apiKey,
-          models: [],
+          models: draft.models,
           defaultContextWindow: DEFAULT_CONTEXT_WINDOW,
           defaultMaxTokens: DEFAULT_MAX_TOKENS
         }
@@ -84,5 +93,11 @@ export function useProviderConfig(): UseProviderConfigResult {
     [refresh]
   )
 
-  return { providers, isLoading, loadError, save, remove }
+  const fetchModels = useCallback(
+    (request: ProviderFetchModelsReq): Promise<ProviderFetchModelsRes> =>
+      providerApi.fetchModels(request),
+    []
+  )
+
+  return { providers, isLoading, loadError, save, remove, fetchModels }
 }

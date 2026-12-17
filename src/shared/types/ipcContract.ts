@@ -14,7 +14,12 @@
  */
 
 import type { AgentEventEnvelope } from './agentEvent'
-import type { ProviderEntryInput, ProviderKind, ProviderState } from './config/provider'
+import type {
+  ProviderEntryInput,
+  ProviderKind,
+  ProviderProtocol,
+  ProviderState
+} from './config/provider'
 import type { StatusScroll, StatusState } from './config/status'
 import type { HYEQueueItem } from './hyExpand'
 import type { MessageEventSend, TurnMessage } from './message'
@@ -213,3 +218,17 @@ export interface ProviderDeleteReq {
 }
 export type ProviderDeleteRes = Result
 export type ProviderDeleteFun = (request: ProviderDeleteReq) => ProviderDeleteRes
+
+// ========== 按协议拉模型列表 | 不落盘
+export interface ProviderFetchModelsReq {
+  protocol: ProviderProtocol
+  baseUrl: string
+  apiKey: string
+}
+/** 拉回的候选模型 | 只用于勾选，不落盘 */
+export interface ProviderModelCandidate {
+  id: string
+  name: string
+}
+export type ProviderFetchModelsRes = Result<ProviderModelCandidate[]>
+export type ProviderFetchModelsFun = (request: ProviderFetchModelsReq) => ProviderFetchModelsRes

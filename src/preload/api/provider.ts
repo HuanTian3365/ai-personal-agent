@@ -3,6 +3,8 @@ import { IPC } from '@shared/ipc'
 import type {
   ProviderDeleteReq,
   ProviderDeleteRes,
+  ProviderFetchModelsReq,
+  ProviderFetchModelsRes,
   ProviderListRes,
   ProviderSaveReq,
   ProviderSaveRes
@@ -14,7 +16,9 @@ const providerApi = {
   save: (request: ProviderSaveReq): Promise<ProviderSaveRes> =>
     ipcRenderer.invoke(IPC.provider.save, request),
   delete: (request: ProviderDeleteReq): Promise<ProviderDeleteRes> =>
-    ipcRenderer.invoke(IPC.provider.delete, request)
+    ipcRenderer.invoke(IPC.provider.delete, request),
+  fetchModels: (request: ProviderFetchModelsReq): Promise<ProviderFetchModelsRes> =>
+    ipcRenderer.invoke(IPC.provider.fetchModels, request)
 }
 
 export default providerApi

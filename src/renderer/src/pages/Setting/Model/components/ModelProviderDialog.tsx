@@ -24,10 +24,17 @@ import {
 } from '@renderer/components/ui/select'
 import { ChevronDownIcon } from 'lucide-react'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderEntry, ProviderProtocol } from '@shared/types/config/provider'
+import type { ProviderEntry, ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
+import { DEFAULT_REASONING_EFFORTS } from '@shared/types/config/provider'
+import type {
+  ProviderFetchModelsReq,
+  ProviderFetchModelsRes,
+  ProviderModelCandidate
+} from '@shared/types/ipcContract'
 import { PROTOCOL_OPTIONS } from '../protocols'
 import type { ProviderDraft } from '../hooks/useProviderConfig'
 import ModelApiKeyInput from './ModelApiKeyInput'
+import ModelPickerPanel from './ModelPickerPanel'
 import ModelSelectedList from './ModelSelectedList'
 
 interface Props {
@@ -38,6 +45,8 @@ interface Props {
   entry: ProviderEntry | null
   /** 点保存 | 成功返回 null，失败返回给用户看的错误文案 */
   onSubmit: (draft: ProviderDraft) => Promise<string | null>
+  /** 按协议拉模型列表 | 不落盘 */
+  onFetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
 }
 
 /** 新增 / 编辑模型配置弹窗 | 保存走 provider:save，失败保留弹窗内容并提示原因 */
@@ -45,7 +54,8 @@ export default function ModelProviderDialog({
   open,
   onOpenChange,
   entry,
-  onSubmit
+  onSubmit,
+  onFetchModels
 }: Props): React.JSX.Element {
   const isEditing = entry !== null
   /** 名称 */
@@ -58,6 +68,14 @@ export default function ModelProviderDialog({
   const [baseUrl, setBaseUrl] = useState(entry?.baseUrl ?? '')
   /** API 密钥 | 编辑时回填，默认掩码 */
   const [apiKey, setApiKey] = useState(entry?.apiKey ?? '')
+  /** 已选模型 | 编辑时回填 */
+  const [models, setModels] = useState<ProviderModel[]>(entry?.models ?? [])
+  /** 拉回的候选模型 | null = 面板还没展开 */
+  const [candidates, setCandidates] = useState<ProviderModelCandidate[] | null>(null)
+  /** 正在拉模型列表 */
+  const [isFetching, setIsFetching] = useState(false)
+  /** 拉模型列表失败原因 | null = 没出错 */
+  const [fetchError, setFetchError] = useState<string | null>(null)
   /** 默认上下文窗口 | 占位，E 步才接解析规则与保存 */
   const [defaultContextWindow, setDefaultContextWindow] = useState('')
   /** 默认最大输出 | 占位，E 步才接解析规则与保存 */
@@ -66,6 +84,39 @@ export default function ModelProviderDialog({
   const [formError, setFormError] = useState<string | null>(null)
   /** 保存中 | 防重复提交 */
   const [isSaving, setIsSaving] = useState(false)
+
+  /** 当前已选模型 id 集合 | 给候选面板决定勾选状态 */
+  const selectedIds = new Set(models.map((model) => model.id))
+
+  async function handleFetchModels(): Promise<void> {
+    if (isFetching) return
+    setIsFetching(true)
+    setFetchError(null)
+    const res = await onFetchModels({ protocol, baseUrl, apiKey })
+    setIsFetching(false)
+    if (!res.success) {
+      // 失败保留已选模型与已有候选
+      setFetchError(res.error)
+      return
+    }
+    setCandidates(res.data)
+  }
+
+  function handleToggleCandidate(candidate: ProviderModelCandidate): void {
+    if (selectedIds.has(candidate.id)) {
+      setModels((current) => current.filter((model) => model.id !== candidate.id))
+      return
+    }
+    setModels((current) => [
+      ...current,
+      {
+        id: candidate.id,
+        name: candidate.name,
+        // 新建模型默认带 4 项预设：默认(null) / Low / High / Max
+        reasoningEfforts: DEFAULT_REASONING_EFFORTS.map((effort) => ({ ...effort }))
+      }
+    ])
+  }
 
   async function handleSave(): Promise<void> {
     if (isSaving) return
@@ -76,7 +127,8 @@ export default function ModelProviderDialog({
       name,
       protocol,
       baseUrl,
-      apiKey
+      apiKey,
+      models
     })
     setIsSaving(false)
     if (error !== null) {
@@ -154,14 +206,27 @@ export default function ModelProviderDialog({
                 variant="outline"
                 size="sm"
                 className="w-fit"
+                disabled={isFetching}
                 data-action={UI_ACTIONS.settingsModelFetch.name}
+                onClick={() => void handleFetchModels()}
               >
-                获取模型
+                {isFetching ? '获取中…' : '获取模型'}
               </Button>
-              <p className="text-xs text-muted-foreground">本期占位，暂不请求模型列表。</p>
+              {fetchError !== null && (
+                <p role="alert" className="text-xs text-destructive">
+                  {fetchError}
+                </p>
+              )}
+              {candidates !== null && (
+                <ModelPickerPanel
+                  candidates={candidates}
+                  selectedIds={selectedIds}
+                  onToggle={handleToggleCandidate}
+                />
+              )}
             </div>
 
-            <ModelSelectedList />
+            <ModelSelectedList models={models} onChange={setModels} />
 
             <Collapsible>
               <CollapsibleTrigger

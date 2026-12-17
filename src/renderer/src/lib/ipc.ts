@@ -32,6 +32,7 @@ import type {
   GroupReorderReq,
   MessageListReq,
   ProviderDeleteReq,
+  ProviderFetchModelsReq,
   ProviderSaveReq,
   StatusFocusGroupReq,
   StatusScrollUpdateReq,
@@ -131,5 +132,7 @@ export const providerApi = {
   /** 保存一条模型配置 | 按 id 替换或新增 */
   save: (request: ProviderSaveReq) => window.api.provider.save(request),
   /** 删除一条模型配置 */
-  delete: (request: ProviderDeleteReq) => window.api.provider.delete(request)
+  delete: (request: ProviderDeleteReq) => window.api.provider.delete(request),
+  /** 按协议拉模型列表 | 不落盘 */
+  fetchModels: (request: ProviderFetchModelsReq) => window.api.provider.fetchModels(request)
 }

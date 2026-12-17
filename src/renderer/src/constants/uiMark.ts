@@ -203,7 +203,7 @@ export const UI_ACTIONS = {
   settingsModelSave: {
     name: 'settings-model-save'
   },
-  /** 模型配置表单「获取模型」 | 本期只占位，点了不发请求 */
+  /** 模型配置表单「获取模型」 | 按当前协议 / 地址 / 密钥拉模型列表 */
   settingsModelFetch: {
     name: 'settings-model-fetch'
   },
@@ -230,6 +230,30 @@ export const UI_ACTIONS = {
   /** 删除模型配置弹窗「删除」 | 确认删除 */
   settingsModelDeleteConfirm: {
     name: 'settings-model-delete-confirm'
+  },
+  /** 候选模型面板搜索框 | 按 id / 名称过滤 */
+  settingsModelSearch: {
+    name: 'settings-model-search'
+  },
+  /** 候选模型勾选框 | 勾选状态走 Checkbox 自己的 aria-checked，模型 id 走 data-hy-model-id */
+  settingsModelSelect: {
+    name: 'settings-model-select'
+  },
+  /** 已选模型行「展开配置 / 收起」 | 展开状态走 aria-expanded */
+  settingsModelExpand: {
+    name: 'settings-model-expand'
+  },
+  /** 已选模型行「复制模型 ID」 */
+  settingsModelCopyId: {
+    name: 'settings-model-copy-id'
+  },
+  /** 思考强度「添加档位」 */
+  settingsModelReasoningAdd: {
+    name: 'settings-model-reasoning-add'
+  },
+  /** 思考强度「删除档位」 | 行位置走 data-hy-index */
+  settingsModelReasoningRemove: {
+    name: 'settings-model-reasoning-remove'
   }
 } as const
 
@@ -278,7 +302,17 @@ export const UI_ROLES = {
   /** 大语言模型区的一条配置 */
   settingsModelRow: 'settings-model-row',
   /** 已选模型列表 */
-  settingsModelSelectedList: 'settings-model-selected-list'
+  settingsModelSelectedList: 'settings-model-selected-list',
+  /** 已选模型列表里的一条 */
+  settingsModelSelectedRow: 'settings-model-selected-row',
+  /** 获取模型结果：可搜索多选面板 */
+  settingsModelPicker: 'settings-model-picker',
+  /** 多选面板里的一条候选 */
+  settingsModelPickerRow: 'settings-model-picker-row',
+  /** 思考强度选项列表 */
+  settingsModelReasoningList: 'settings-model-reasoning-list',
+  /** 思考强度里的一行（显示名 + 发送值 + 删除） */
+  settingsModelReasoningRow: 'settings-model-reasoning-row'
 } as const
 
 /** 所有已登记的动作名 */
