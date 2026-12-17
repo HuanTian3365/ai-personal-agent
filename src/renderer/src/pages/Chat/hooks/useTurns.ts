@@ -1,7 +1,10 @@
 import { agentApi, conversationApi, statusApi } from '@renderer/lib/ipc'
 import { useMcpBridge } from '@renderer/mcp/bridge'
-import { fallbackToRecentSession } from '@renderer/lib/statusFallback'
-import { focusGroup, groupKeyOfConversation } from '@renderer/lib/statusFocus'
+import {
+  focusGroup,
+  groupKeyOfConversation,
+  resolveFallbackGroupKey
+} from '@renderer/lib/statusFocus'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -248,19 +251,38 @@ export function useTurns(
        * 这样「路由指向一条已经不存在的会话」时不会把它静默建回来。
        */
       const wasDraft = conversation === null
-      const res = await agentApi.send({
+      let response = await agentApi.send({
         conversationId: targetId,
         message,
         mode,
         ...(wasDraft ? { draft: { groupKey: draftGroupKey } } : {})
       })
       /**
+       * 草稿所属分组被删：新会话不报错，落到「上一个活跃组」再发。
+       * 上一个活跃组 = focusedGroups 里删除当前组后第一个仍存在的分组；全失效 → 第一工作区未分组。
+       */
+      let rehomed = false
+      if (!response.success && wasDraft && response.error.startsWith('分组不存在')) {
+        const fallbackGroupKey = await resolveFallbackGroupKey(draftGroupKey)
+        if (fallbackGroupKey === null) {
+          toast.error(response.error)
+          return false
+        }
+        response = await agentApi.send({
+          conversationId: targetId,
+          message,
+          mode,
+          draft: { groupKey: fallbackGroupKey }
+        })
+        rehomed = response.success
+      }
+      /**
        * 草稿首次发送：main 在受理前就把会话建出来了，这里把会话信息补上
        *
        * 不补的话 conversation 一直是 null —— 顶栏标题、归档禁发这些都要靠它，
        * 而 title 事件在 conversation 为 null 时是直接跳过的，标题永远不会更新。
        */
-      if (res.success && wasDraft) {
+      if (response.success && wasDraft) {
         const info = await conversationApi.conversationInfo({ id: targetId })
         if (info.success) {
           setConversation(info.data)
@@ -268,14 +290,12 @@ export function useTurns(
           void statusApi.sessionOpen({ conversationId: targetId })
           void focusGroup(groupKeyOfConversation(info.data))
         }
+        // 换组后路由上的 groupKey 已失效，清掉 query，按真会话处理
+        if (rehomed) navigate(`/chat/${targetId}`, { replace: true })
       }
-      // 受理失败（草稿分组已删、入参非法等）：main 已给可显示文案，弹出来别静默
-      if (!res.success) {
-        if (wasDraft && res.error.startsWith('分组不存在')) {
-          await fallbackToRecentSession(navigate)
-        } else {
-          toast.error(res.error)
-        }
+      // 受理失败（入参非法等）：main 已给可显示文案，弹出来别静默
+      if (!response.success) {
+        toast.error(response.error)
         return false
       }
       return true

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { statusApi } from './ipc'
+import { conversationApi, statusApi } from './ipc'
 
 let focusedGroups: string[] = []
 const listeners = new Set<() => void>()
@@ -43,4 +43,29 @@ export async function refreshFocusedGroups(): Promise<void> {
 export async function focusGroup(groupKey: string): Promise<void> {
   await statusApi.focusGroup({ groupKey })
   await refreshFocusedGroups()
+}
+
+/**
+ * 草稿所属分组被删后，找「上一个活跃组」：
+ * 按 focusedGroups 从新到旧取第一个仍存在的分组；全部失效 → 第一个工作区的未分组。
+ * 返回 null 表示连工作区都拿不到，调用方按失败处理。
+ */
+export async function resolveFallbackGroupKey(
+  excludeGroupKey: string | null
+): Promise<string | null> {
+  const [status, groups, workspaces] = await Promise.all([
+    statusApi.read(),
+    conversationApi.groupList(),
+    conversationApi.workspaceList()
+  ])
+  if (!groups.success || !workspaces.success) return null
+  const valid = new Set(groups.data.map((group) => group.id))
+  for (const workspace of workspaces.data) valid.add(`${workspace.id}:ungrouped`)
+  const focused = status.success ? status.data.focusedGroups : getFocusedGroups()
+  for (const key of focused) {
+    if (key === excludeGroupKey) continue
+    if (valid.has(key)) return key
+  }
+  const first = workspaces.data[0]
+  return first === undefined ? null : `${first.id}:ungrouped`
 }
