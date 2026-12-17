@@ -1,10 +1,11 @@
 /**
- * 模型协议客户端：按协议拉模型列表（D 步再加「测试此模型」）
+ * 模型协议客户端：按协议拉模型列表、发极短请求测试模型
  *
  * 只跑在 main 进程：apiKey 不进 renderer 的请求逻辑。
- * 协议依据（V4 §4.3）：
- * - openai-completions / openai-responses: GET {baseUrl}/models + Authorization: Bearer
- * - anthropic-messages: GET {baseUrl}/v1/models + x-api-key + anthropic-version: 2023-06-01
+ * 协议依据（V7 §4.3）：
+ * - openai-completions: GET {baseUrl}/models；POST {baseUrl}/chat/completions + Authorization: Bearer
+ * - openai-responses: GET {baseUrl}/models；POST {baseUrl}/responses（input + max_output_tokens）+ Authorization: Bearer
+ * - anthropic-messages: GET {baseUrl}/v1/models；POST {baseUrl}/v1/messages + x-api-key + anthropic-version: 2023-06-01
  *   （官方文档 https://platform.claude.com/docs/en/api/models/list 核实：返回 data[].id / display_name）
  */
 import type { ProviderProtocol } from '@shared/types/config/provider'
@@ -13,6 +14,8 @@ import type { Result } from '@shared/types/result'
 
 /** 拉模型列表超时（ms） */
 const FETCH_MODELS_TIMEOUT_MS = 15000
+/** 测试此模型超时（ms） */
+const TEST_MODEL_TIMEOUT_MS = 30000
 /** Anthropic 要求带版本头；固定用当前公开版本 */
 const ANTHROPIC_VERSION = '2023-06-01'
 
@@ -22,30 +25,108 @@ export interface FetchModelsInput {
   apiKey: string
 }
 
+export interface TestModelInput {
+  protocol: ProviderProtocol
+  baseUrl: string
+  apiKey: string
+  modelId: string
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** 拼拉模型列表的 URL | 去尾部斜杠；Anthropic 已带 /v1 结尾就不重复加 */
-function buildModelsUrl(protocol: ProviderProtocol, baseUrl: string): string {
-  const base = baseUrl.trim().replace(/\/+$/, '')
-  if (protocol === 'anthropic-messages') {
-    return /\/v1$/.test(base) ? `${base}/models` : `${base}/v1/models`
-  }
-  return `${base}/models`
+/** 去尾部斜杠 */
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/, '')
 }
 
-function buildHeaders(protocol: ProviderProtocol, apiKey: string): Record<string, string> {
+/** 测试请求的构造结果 */
+interface TestRequestSpec {
+  /** 请求 URL */
+  url: string
+  /** JSON 请求体 */
+  body: Record<string, unknown>
+}
+
+/**
+ * 协议适配 | 每个协议一份 URL / 请求头 / 测试请求构造
+ *
+ * 新增协议时 Record<ProviderProtocol, ...> 会要求在这里补一份。
+ */
+interface ProtocolAdapter {
+  /** 拉模型列表的 URL */
+  buildModelsUrl: (baseUrl: string) => string
+  /** 测试此模型的极短请求 */
+  buildTestRequest: (baseUrl: string, modelId: string) => TestRequestSpec
+  /** 请求头（含鉴权与协议版本头）| apiKey 为空时不带鉴权头 */
+  buildHeaders: (apiKey: string) => Record<string, string>
+}
+
+/** OpenAI 系鉴权头 | Bearer；apiKey 为空不带鉴权头 */
+function buildBearerHeaders(apiKey: string): Record<string, string> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const key = apiKey.trim()
-  if (protocol === 'anthropic-messages') {
-    // apiKey 为空时不带鉴权头；版本头仍然要带
-    headers['anthropic-version'] = ANTHROPIC_VERSION
-    if (key !== '') headers['x-api-key'] = key
-  } else if (key !== '') {
-    headers.Authorization = `Bearer ${key}`
-  }
+  if (key !== '') headers.Authorization = `Bearer ${key}`
   return headers
+}
+
+/** openai-completions | 拉模型 {baseUrl}/models；测试 POST {baseUrl}/chat/completions */
+function createOpenAiChatAdapter(): ProtocolAdapter {
+  return {
+    buildModelsUrl: (baseUrl) => `${normalizeBaseUrl(baseUrl)}/models`,
+    buildTestRequest: (baseUrl, modelId) => ({
+      url: `${normalizeBaseUrl(baseUrl)}/chat/completions`,
+      body: { model: modelId, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }
+    }),
+    buildHeaders: buildBearerHeaders
+  }
+}
+
+/** openai-responses | 拉模型 {baseUrl}/models；测试 POST {baseUrl}/responses（input + max_output_tokens） */
+function createOpenAiResponsesAdapter(): ProtocolAdapter {
+  return {
+    buildModelsUrl: (baseUrl) => `${normalizeBaseUrl(baseUrl)}/models`,
+    buildTestRequest: (baseUrl, modelId) => ({
+      url: `${normalizeBaseUrl(baseUrl)}/responses`,
+      body: { model: modelId, input: 'hi', max_output_tokens: 16 }
+    }),
+    buildHeaders: buildBearerHeaders
+  }
+}
+
+/** anthropic-messages | 拉模型 {baseUrl}/v1/models；测试 POST {baseUrl}/v1/messages（max_tokens 必填） */
+function createAnthropicAdapter(): ProtocolAdapter {
+  return {
+    buildModelsUrl: (baseUrl) => {
+      const base = normalizeBaseUrl(baseUrl)
+      return /\/v1$/.test(base) ? `${base}/models` : `${base}/v1/models`
+    },
+    buildTestRequest: (baseUrl, modelId) => {
+      const base = normalizeBaseUrl(baseUrl)
+      const apiBase = /\/v1$/.test(base) ? base : `${base}/v1`
+      return {
+        url: `${apiBase}/messages`,
+        body: { model: modelId, max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }
+      }
+    },
+    buildHeaders: (apiKey) => {
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'anthropic-version': ANTHROPIC_VERSION
+      }
+      const key = apiKey.trim()
+      if (key !== '') headers['x-api-key'] = key
+      return headers
+    }
+  }
+}
+
+/** 协议适配表 | 新增协议时 typecheck 会要求在这里补一份 */
+const PROTOCOL_ADAPTERS: Record<ProviderProtocol, ProtocolAdapter> = {
+  'openai-completions': createOpenAiChatAdapter(),
+  'openai-responses': createOpenAiResponsesAdapter(),
+  'anthropic-messages': createAnthropicAdapter()
 }
 
 /**
@@ -99,8 +180,9 @@ function parseModelsPayload(payload: unknown): ProviderModelCandidate[] | null {
 export async function fetchProviderModels(
   input: FetchModelsInput
 ): Promise<Result<ProviderModelCandidate[]>> {
-  const url = buildModelsUrl(input.protocol, input.baseUrl)
-  const headers = buildHeaders(input.protocol, input.apiKey)
+  const adapter = PROTOCOL_ADAPTERS[input.protocol]
+  const url = adapter.buildModelsUrl(input.baseUrl)
+  const headers = adapter.buildHeaders(input.apiKey)
 
   let response: Response
   let text: string
@@ -142,4 +224,53 @@ export async function fetchProviderModels(
     return { success: false, error: '获取模型失败：响应缺少 data 列表' }
   }
   return { success: true, data: models }
+}
+
+/**
+ * 按协议发一条极短请求测试模型 | 成功返回延迟（ms）
+ *
+ * 延迟 = 发起请求 → 读完响应体的毫秒数，取整；
+ * 服务商错误原样返回（V5 §4.4），超时 / 网络不通 / 响应不是合法 JSON 用我们自己的文案。
+ */
+export async function testProviderModel(
+  input: TestModelInput
+): Promise<Result<{ latencyMs: number }>> {
+  const adapter = PROTOCOL_ADAPTERS[input.protocol]
+  const { url, body } = adapter.buildTestRequest(input.baseUrl, input.modelId)
+  const headers = { ...adapter.buildHeaders(input.apiKey), 'content-type': 'application/json' }
+
+  const startedAt = performance.now()
+  let response: Response
+  let text: string
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TEST_MODEL_TIMEOUT_MS)
+    })
+    text = await response.text()
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      return { success: false, error: `测试超时（${TEST_MODEL_TIMEOUT_MS / 1000} 秒）` }
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    return { success: false, error: `测试失败：${message}` }
+  }
+  const latencyMs = Math.round(performance.now() - startedAt)
+
+  if (!response.ok) {
+    // 服务商错误原样展示：不改写、不加前缀、不截断
+    const providerError = extractProviderError(text)
+    if (providerError !== null) return { success: false, error: providerError }
+    // 响应体为空：服务商没给任何原话，只能报状态码
+    return { success: false, error: `测试失败：HTTP ${response.status}` }
+  }
+
+  try {
+    JSON.parse(text)
+  } catch {
+    return { success: false, error: '测试失败：响应不是合法 JSON' }
+  }
+  return { success: true, data: { latencyMs } }
 }

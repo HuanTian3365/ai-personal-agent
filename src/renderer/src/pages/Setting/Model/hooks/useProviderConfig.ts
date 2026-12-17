@@ -7,7 +7,12 @@ import type {
   ProviderProtocol
 } from '@shared/types/config/provider'
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from '@shared/types/config/provider'
-import type { ProviderFetchModelsReq, ProviderFetchModelsRes } from '@shared/types/ipcContract'
+import type {
+  ProviderFetchModelsReq,
+  ProviderFetchModelsRes,
+  ProviderTestModelReq,
+  ProviderTestModelRes
+} from '@shared/types/ipcContract'
 
 /** 弹窗表单提交的草稿 | id 为 null 表示新增 */
 export interface ProviderDraft {
@@ -32,6 +37,8 @@ export interface UseProviderConfigResult {
   remove: (id: string) => Promise<string | null>
   /** 按协议拉模型列表 | 不落盘，直接转发 Result */
   fetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
+  /** 按协议测试一个模型 | 直接转发 Result */
+  testModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
 }
 
 /**
@@ -99,5 +106,11 @@ export function useProviderConfig(): UseProviderConfigResult {
     []
   )
 
-  return { providers, isLoading, loadError, save, remove, fetchModels }
+  const testModel = useCallback(
+    (request: ProviderTestModelReq): Promise<ProviderTestModelRes> =>
+      providerApi.testModel(request),
+    []
+  )
+
+  return { providers, isLoading, loadError, save, remove, fetchModels, testModel }
 }

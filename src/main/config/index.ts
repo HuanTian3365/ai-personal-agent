@@ -12,7 +12,13 @@ import { initStatus } from './file/status'
 
 /** 配置文件路径：`~/.huanyu/config.json`，开发时 `~/.huanyu-dev/config.json` */
 export { CONFIG_PATH } from './file/config'
-export { PROVIDER_PATH, providerList, providerSave, providerDelete } from './file/provider'
+export {
+  PROVIDER_PATH,
+  providerList,
+  providerSave,
+  providerDelete,
+  validateProviderBaseUrl
+} from './file/provider'
 export type {
   ProviderState,
   ProviderEntry,

@@ -1,13 +1,18 @@
+import { PROVIDER_PROTOCOLS } from '@shared/types/config/provider'
 import type { ProviderProtocol } from '@shared/types/config/provider'
 
-/** 协议下拉选项 | 内部值不变，界面显示中文友好名（目标文档 §3.3） */
-export const PROTOCOL_OPTIONS: readonly { value: ProviderProtocol; label: string }[] = [
-  { value: 'openai-completions', label: 'OpenAI 兼容' },
-  { value: 'openai-responses', label: 'OpenAI Responses' },
-  { value: 'anthropic-messages', label: 'Anthropic 兼容' }
-]
+/** 协议内部值 → 界面显示名 | Record 保证以后加协议 typecheck 会红 */
+const PROTOCOL_LABELS: Record<ProviderProtocol, string> = {
+  'openai-completions': 'OpenAI 兼容',
+  'openai-responses': 'OpenAI Responses',
+  'anthropic-messages': 'Anthropic 兼容'
+}
+
+/** 协议下拉选项 | 由 PROVIDER_PROTOCOLS 派生，不手写值 */
+export const PROTOCOL_OPTIONS: readonly { value: ProviderProtocol; label: string }[] =
+  PROVIDER_PROTOCOLS.map((value) => ({ value, label: PROTOCOL_LABELS[value] }))
 
 /** 协议内部值 → 界面显示名 | 未知值原样显示 */
 export function protocolLabel(protocol: ProviderProtocol): string {
-  return PROTOCOL_OPTIONS.find((option) => option.value === protocol)?.label ?? protocol
+  return PROTOCOL_LABELS[protocol] ?? protocol
 }

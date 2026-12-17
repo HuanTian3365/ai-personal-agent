@@ -18,7 +18,12 @@ import type {
   ProviderReasoningEffort,
   ProviderState
 } from '@shared/types/config/provider'
-import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from '@shared/types/config/provider'
+import {
+  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_MAX_TOKENS,
+  PROVIDER_KINDS,
+  PROVIDER_PROTOCOLS
+} from '@shared/types/config/provider'
 import type { Result } from '@shared/types/result'
 import { errorText } from '@main/utils/error'
 import { paths } from '../paths'
@@ -28,13 +33,6 @@ export const PROVIDER_PATH = join(paths.home, 'provider.json')
 const MAX_PROVIDER_BYTES = 1024 * 1024
 const WINDOWS_TRANSIENT_RENAME_ERRORS = new Set(['EACCES', 'EBUSY', 'EPERM'])
 const WINDOWS_RENAME_RETRY_DELAYS_MS = [20, 40, 80]
-
-const KIND_VALUES: readonly ProviderKind[] = ['llm', 'vision', 'audio']
-const PROTOCOL_VALUES: readonly ProviderProtocol[] = [
-  'openai-completions',
-  'openai-responses',
-  'anthropic-messages'
-]
 
 export function emptyProvider(): ProviderState {
   return { version: PROVIDER_VERSION, llm: [], vision: [], audio: [] }
@@ -49,7 +47,15 @@ function isPositiveNumber(value: unknown): value is number {
 }
 
 function isProviderProtocol(value: unknown): value is ProviderProtocol {
-  return typeof value === 'string' && (PROTOCOL_VALUES as readonly string[]).includes(value)
+  return typeof value === 'string' && (PROVIDER_PROTOCOLS as readonly string[]).includes(value)
+}
+
+/** API 地址校验 | 通过返回 null，否则返回给用户看的一句话（保存与拉模型共用） */
+export function validateProviderBaseUrl(baseUrl: string): string | null {
+  const trimmed = baseUrl.trim()
+  if (trimmed === '') return 'API 地址不能为空'
+  if (!/^https?:\/\//.test(trimmed)) return 'API 地址必须以 http:// 或 https:// 开头'
+  return null
 }
 
 function parseReasoningEfforts(value: unknown): ProviderReasoningEffort[] {
@@ -220,7 +226,7 @@ function findEntry(
   target: ProviderState,
   id: string
 ): { kind: ProviderKind; index: number } | null {
-  for (const kind of KIND_VALUES) {
+  for (const kind of PROVIDER_KINDS) {
     const index = target[kind].findIndex((entry) => entry.id === id)
     if (index !== -1) return { kind, index }
   }
@@ -251,9 +257,8 @@ function withEntries(
 function validateEntry(entry: ProviderEntryInput): string | null {
   if (entry.name.trim() === '') return '名称不能为空'
   if (!isProviderProtocol(entry.protocol)) return '协议不合法'
-  const baseUrl = entry.baseUrl.trim()
-  if (baseUrl === '') return 'API 地址不能为空'
-  if (!/^https?:\/\//.test(baseUrl)) return 'API 地址必须以 http:// 或 https:// 开头'
+  const baseUrlError = validateProviderBaseUrl(entry.baseUrl)
+  if (baseUrlError !== null) return baseUrlError
   for (const model of entry.models) {
     if (model.id.trim() === '') return '模型id不合法'
     if (model.contextWindow !== undefined && !isPositiveNumber(model.contextWindow)) {

@@ -232,3 +232,14 @@ export interface ProviderModelCandidate {
 }
 export type ProviderFetchModelsRes = Result<ProviderModelCandidate[]>
 export type ProviderFetchModelsFun = (request: ProviderFetchModelsReq) => ProviderFetchModelsRes
+
+// ========== 按协议测试一个模型 | 发一条极短请求
+export interface ProviderTestModelReq {
+  protocol: ProviderProtocol
+  baseUrl: string
+  apiKey: string
+  modelId: string
+}
+/** 成功返回延迟（ms）；失败原因由 error 带回 */
+export type ProviderTestModelRes = Result<{ latencyMs: number }>
+export type ProviderTestModelFun = (request: ProviderTestModelReq) => ProviderTestModelRes

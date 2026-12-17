@@ -1,7 +1,8 @@
 /** 模型页 | 按模型类型分区：大语言模型区实现，视觉 / 音频区占位 */
 import { useState } from 'react'
 import { UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderEntry } from '@shared/types/config/provider'
+import { PROVIDER_KINDS } from '@shared/types/config/provider'
+import type { ProviderEntry, ProviderKind } from '@shared/types/config/provider'
 import { useProviderConfig } from './hooks/useProviderConfig'
 import type { ProviderDraft } from './hooks/useProviderConfig'
 import ModelProviderDeleteDialog from './components/ModelProviderDeleteDialog'
@@ -9,15 +10,19 @@ import ModelProviderDialog from './components/ModelProviderDialog'
 import ModelProviderList from './components/ModelProviderList'
 import ModelSectionHeader from './components/ModelSectionHeader'
 
-/** 模型类型分区 | 以后加一个类型 = 这里加一项 */
-const MODEL_SECTIONS = [
-  { kind: 'llm', title: '大语言模型', isSupported: true },
-  { kind: 'vision', title: '视觉模型', isSupported: false },
-  { kind: 'audio', title: '音频模型', isSupported: false }
-] as const
+/** 每种模型类型的区块文案与是否支持配置 | Record 保证每个类型都有 */
+const MODEL_SECTION_META: Record<ProviderKind, { title: string; isSupported: boolean }> = {
+  llm: { title: '大语言模型', isSupported: true },
+  vision: { title: '视觉模型', isSupported: false },
+  audio: { title: '音频模型', isSupported: false }
+}
+
+/** 模型类型分区 | 按 PROVIDER_KINDS 生成，不手写 kind 值 */
+const MODEL_SECTIONS = PROVIDER_KINDS.map((kind) => ({ kind, ...MODEL_SECTION_META[kind] }))
 
 export default function ModelIndex(): React.JSX.Element {
-  const { providers, isLoading, loadError, save, remove, fetchModels } = useProviderConfig()
+  const { providers, isLoading, loadError, save, remove, fetchModels, testModel } =
+    useProviderConfig()
   /** 新增 / 编辑弹窗开关与编辑对象（null = 新增） */
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<ProviderEntry | null>(null)
@@ -91,6 +96,7 @@ export default function ModelIndex(): React.JSX.Element {
         entry={editingEntry}
         onSubmit={handleSubmit}
         onFetchModels={fetchModels}
+        onTestModel={testModel}
       />
       <ModelProviderDeleteDialog
         key={`delete-${deleteKey}`}

@@ -1,7 +1,8 @@
 import { IPC } from '../../../shared/ipc'
-import { providerDelete, providerList, providerSave } from '../../config'
-import { fetchProviderModels } from '@main/lib/providerClient'
+import { providerDelete, providerList, providerSave, validateProviderBaseUrl } from '../../config'
+import { fetchProviderModels, testProviderModel } from '@main/lib/providerClient'
 import { objectInput } from '@main/utils/input'
+import { PROVIDER_KINDS, PROVIDER_PROTOCOLS } from '@shared/types/config/provider'
 import type {
   ProviderEntryInput,
   ProviderKind,
@@ -9,13 +10,7 @@ import type {
   ProviderProtocol,
   ProviderReasoningEffort
 } from '@shared/types/config/provider'
-
-const KIND_VALUES: readonly ProviderKind[] = ['llm', 'vision', 'audio']
-const PROTOCOL_VALUES: readonly ProviderProtocol[] = [
-  'openai-completions',
-  'openai-responses',
-  'anthropic-messages'
-]
+import type { Result } from '@shared/types/result'
 
 function readModels(value: unknown): ProviderModel[] | null {
   if (value === undefined || value === null) return []
@@ -96,6 +91,40 @@ function readEntryInput(value: unknown): ProviderEntryInput | null {
   }
 }
 
+/** 拉模型 / 测试模型共用的连接入参 */
+interface ConnectionInput {
+  protocol: ProviderProtocol
+  baseUrl: string
+  apiKey: string
+}
+
+/** 校验 protocol / baseUrl / apiKey | 失败返回给用户看的一句话 */
+function readConnectionInput(fields: Record<string, unknown>): Result<ConnectionInput> {
+  const { protocol, baseUrl, apiKey } = fields
+  if (
+    typeof protocol !== 'string' ||
+    !(PROVIDER_PROTOCOLS as readonly string[]).includes(protocol)
+  ) {
+    return { success: false, error: '协议不合法' }
+  }
+  if (typeof baseUrl !== 'string') {
+    return { success: false, error: 'API 地址不能为空' }
+  }
+  const baseUrlError = validateProviderBaseUrl(baseUrl)
+  if (baseUrlError !== null) return { success: false, error: baseUrlError }
+  if (apiKey !== undefined && typeof apiKey !== 'string') {
+    return { success: false, error: 'API 密钥不合法' }
+  }
+  return {
+    success: true,
+    data: {
+      protocol: protocol as ProviderProtocol,
+      baseUrl: baseUrl.trim(),
+      apiKey: typeof apiKey === 'string' ? apiKey : ''
+    }
+  }
+}
+
 /** 模型配置的 IPC 入口 | 校验由存储层（config/file/provider.ts）维护 */
 export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.provider.list, () => ({ success: true, data: providerList() }))
@@ -104,7 +133,7 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
     const { kind, entry } = fields
-    if (typeof kind !== 'string' || !(KIND_VALUES as readonly string[]).includes(kind)) {
+    if (typeof kind !== 'string' || !(PROVIDER_KINDS as readonly string[]).includes(kind)) {
       return { success: false, error: '模型类型不合法' }
     }
     const input = readEntryInput(entry)
@@ -125,26 +154,20 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.provider.fetchModels, async (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
-    const { protocol, baseUrl, apiKey } = fields
-    if (
-      typeof protocol !== 'string' ||
-      !(PROTOCOL_VALUES as readonly string[]).includes(protocol)
-    ) {
-      return { success: false, error: '协议不合法' }
+    const connection = readConnectionInput(fields)
+    if (!connection.success) return connection
+    return fetchProviderModels(connection.data)
+  })
+
+  ipcMain.handle(IPC.provider.testModel, async (_event, request: unknown) => {
+    const fields = objectInput(request)
+    if (fields === null) return { success: false, error: '入参必须是对象' }
+    const connection = readConnectionInput(fields)
+    if (!connection.success) return connection
+    const { modelId } = fields
+    if (typeof modelId !== 'string' || modelId.trim() === '') {
+      return { success: false, error: '模型id不合法' }
     }
-    if (typeof baseUrl !== 'string' || baseUrl.trim() === '') {
-      return { success: false, error: 'API 地址不能为空' }
-    }
-    if (!/^https?:\/\//.test(baseUrl.trim())) {
-      return { success: false, error: 'API 地址必须以 http:// 或 https:// 开头' }
-    }
-    if (apiKey !== undefined && typeof apiKey !== 'string') {
-      return { success: false, error: 'API 密钥不合法' }
-    }
-    return fetchProviderModels({
-      protocol: protocol as ProviderProtocol,
-      baseUrl: baseUrl.trim(),
-      apiKey: typeof apiKey === 'string' ? apiKey : ''
-    })
+    return testProviderModel({ ...connection.data, modelId: modelId.trim() })
   })
 }

@@ -254,6 +254,10 @@ export const UI_ACTIONS = {
   /** 思考强度「删除档位」 | 行位置走 data-hy-index */
   settingsModelReasoningRemove: {
     name: 'settings-model-reasoning-remove'
+  },
+  /** 已选模型行「测试」 | 进行中与结果走行内状态，模型 id 走 data-hy-model-id */
+  settingsModelTest: {
+    name: 'settings-model-test'
   }
 } as const
 

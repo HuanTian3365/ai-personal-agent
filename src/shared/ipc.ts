@@ -91,6 +91,8 @@ export const IPC = {
     /** 按 id 删除一条 */
     delete: 'provider:delete',
     /** 按协议拉模型列表（不落盘） */
-    fetchModels: 'provider:fetchModels'
+    fetchModels: 'provider:fetchModels',
+    /** 按协议发一条极短请求测试模型（不落盘） */
+    testModel: 'provider:testModel'
   }
 } as const

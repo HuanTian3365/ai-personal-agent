@@ -10,11 +10,21 @@ export const DEFAULT_CONTEXT_WINDOW = 1048576
 /** provider 级默认最大输出（128K） */
 export const DEFAULT_MAX_TOKENS = 131072
 
-/** 模型类型 | 与 provider.json 顶层三个数组一一对应 */
-export type ProviderKind = 'llm' | 'vision' | 'audio'
+/** 模型类型枚举（真源）| 与 provider.json 顶层三个数组一一对应 */
+export const PROVIDER_KINDS = ['llm', 'vision', 'audio'] as const
 
-/** 协议内部值 | 界面显示中文友好名（见 Model/protocols.ts） */
-export type ProviderProtocol = 'openai-completions' | 'openai-responses' | 'anthropic-messages'
+/** 模型类型 */
+export type ProviderKind = (typeof PROVIDER_KINDS)[number]
+
+/** 协议枚举（真源）| 界面显示中文友好名（见 Model/protocols.ts） */
+export const PROVIDER_PROTOCOLS = [
+  'openai-completions',
+  'openai-responses',
+  'anthropic-messages'
+] as const
+
+/** 协议内部值 */
+export type ProviderProtocol = (typeof PROVIDER_PROTOCOLS)[number]
 
 /** 一个思考强度档位 | label 界面显示名，value 真发给协议的值（null = 不传，服务端默认） */
 export interface ProviderReasoningEffort {

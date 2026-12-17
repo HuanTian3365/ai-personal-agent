@@ -7,7 +7,9 @@ import type {
   ProviderFetchModelsRes,
   ProviderListRes,
   ProviderSaveReq,
-  ProviderSaveRes
+  ProviderSaveRes,
+  ProviderTestModelReq,
+  ProviderTestModelRes
 } from '@shared/types/ipcContract'
 
 /** 模型配置通道 | 入参统一一个对象，返回 Result */
@@ -18,7 +20,9 @@ const providerApi = {
   delete: (request: ProviderDeleteReq): Promise<ProviderDeleteRes> =>
     ipcRenderer.invoke(IPC.provider.delete, request),
   fetchModels: (request: ProviderFetchModelsReq): Promise<ProviderFetchModelsRes> =>
-    ipcRenderer.invoke(IPC.provider.fetchModels, request)
+    ipcRenderer.invoke(IPC.provider.fetchModels, request),
+  testModel: (request: ProviderTestModelReq): Promise<ProviderTestModelRes> =>
+    ipcRenderer.invoke(IPC.provider.testModel, request)
 }
 
 export default providerApi

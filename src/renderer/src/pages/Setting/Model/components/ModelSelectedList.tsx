@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import {
   Collapsible,
@@ -9,7 +10,8 @@ import { Input } from '@renderer/components/ui/input'
 import { ChevronDownIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderModel } from '@shared/types/config/provider'
+import type { ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
+import type { ProviderTestModelReq, ProviderTestModelRes } from '@shared/types/ipcContract'
 import ModelReasoningEffortEditor from './ModelReasoningEffortEditor'
 
 interface Props {
@@ -17,12 +19,46 @@ interface Props {
   models: ProviderModel[]
   /** 修改已选模型（字段编辑） */
   onChange: (models: ProviderModel[]) => void
+  /** 当前表单的连接信息 | 测试用（不用先保存） */
+  protocol: ProviderProtocol
+  baseUrl: string
+  apiKey: string
+  /** 按协议测试一个模型 | 直接转发 Result */
+  onTestModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
 }
 
-/** 已选模型列表 | 每行显示名 + id + 展开配置 / 复制模型 ID；展开区填 alias / 上下文窗口 / 最大输出 / 思考强度 */
-export default function ModelSelectedList({ models, onChange }: Props): React.JSX.Element {
+/** 每个模型的测试状态 | 按 model.id 索引，只活在弹窗里 */
+type ModelTestState =
+  | { status: 'testing' }
+  | { status: 'success'; latencyMs: number }
+  | { status: 'error'; message: string }
+
+/** 已选模型列表 | 每行显示名 + id + 展开配置 / 复制模型 ID / 测试；展开区填 alias / 上下文窗口 / 最大输出 / 思考强度 */
+export default function ModelSelectedList({
+  models,
+  onChange,
+  protocol,
+  baseUrl,
+  apiKey,
+  onTestModel
+}: Props): React.JSX.Element {
+  /** 每行测试状态 */
+  const [testStates, setTestStates] = useState<Record<string, ModelTestState>>({})
+
   function updateModel(id: string, patch: Partial<ProviderModel>): void {
     onChange(models.map((model) => (model.id === id ? { ...model, ...patch } : model)))
+  }
+
+  async function handleTestModel(modelId: string): Promise<void> {
+    if (testStates[modelId]?.status === 'testing') return
+    setTestStates((current) => ({ ...current, [modelId]: { status: 'testing' } }))
+    const res = await onTestModel({ protocol, baseUrl, apiKey, modelId })
+    setTestStates((current) => ({
+      ...current,
+      [modelId]: res.success
+        ? { status: 'success', latencyMs: res.data.latencyMs }
+        : { status: 'error', message: res.error }
+    }))
   }
 
   /** 数字输入：空 = 不填；非正整数忽略（受控值不变） */
@@ -68,6 +104,7 @@ export default function ModelSelectedList({ models, onChange }: Props): React.JS
       <div className="flex flex-col gap-2" data-role={UI_ROLES.settingsModelSelectedList}>
         {models.map((model, index) => {
           const displayName = model.alias || model.name || model.id
+          const testState = testStates[model.id]
           return (
             <div
               key={model.id}
@@ -102,6 +139,16 @@ export default function ModelSelectedList({ models, onChange }: Props): React.JS
                       onClick={() => handleCopyId(model.id)}
                     >
                       复制模型 ID
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={testState?.status === 'testing'}
+                      data-action={UI_ACTIONS.settingsModelTest.name}
+                      onClick={() => void handleTestModel(model.id)}
+                    >
+                      {testState?.status === 'testing' ? '测试中…' : '测试'}
                     </Button>
                   </div>
                 </div>
@@ -159,6 +206,16 @@ export default function ModelSelectedList({ models, onChange }: Props): React.JS
                   </div>
                 </CollapsibleContent>
               </Collapsible>
+              {testState?.status === 'success' && (
+                <p className="px-3 pb-2 text-xs text-muted-foreground">
+                  延迟 {testState.latencyMs} ms
+                </p>
+              )}
+              {testState?.status === 'error' && (
+                <p className="px-3 pb-2 text-xs break-all whitespace-pre-wrap text-destructive">
+                  {testState.message}
+                </p>
+              )}
             </div>
           )
         })}

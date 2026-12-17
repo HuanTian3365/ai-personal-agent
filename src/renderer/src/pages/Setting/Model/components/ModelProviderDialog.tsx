@@ -29,7 +29,9 @@ import { DEFAULT_REASONING_EFFORTS } from '@shared/types/config/provider'
 import type {
   ProviderFetchModelsReq,
   ProviderFetchModelsRes,
-  ProviderModelCandidate
+  ProviderModelCandidate,
+  ProviderTestModelReq,
+  ProviderTestModelRes
 } from '@shared/types/ipcContract'
 import { PROTOCOL_OPTIONS } from '../protocols'
 import type { ProviderDraft } from '../hooks/useProviderConfig'
@@ -47,6 +49,8 @@ interface Props {
   onSubmit: (draft: ProviderDraft) => Promise<string | null>
   /** 按协议拉模型列表 | 不落盘 */
   onFetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
+  /** 按协议测试一个模型 | 直接转发 Result */
+  onTestModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
 }
 
 /** 新增 / 编辑模型配置弹窗 | 保存走 provider:save，失败保留弹窗内容并提示原因 */
@@ -55,7 +59,8 @@ export default function ModelProviderDialog({
   onOpenChange,
   entry,
   onSubmit,
-  onFetchModels
+  onFetchModels,
+  onTestModel
 }: Props): React.JSX.Element {
   const isEditing = entry !== null
   /** 名称 */
@@ -226,7 +231,14 @@ export default function ModelProviderDialog({
               )}
             </div>
 
-            <ModelSelectedList models={models} onChange={setModels} />
+            <ModelSelectedList
+              models={models}
+              onChange={setModels}
+              protocol={protocol}
+              baseUrl={baseUrl}
+              apiKey={apiKey}
+              onTestModel={onTestModel}
+            />
 
             <Collapsible>
               <CollapsibleTrigger
