@@ -26,6 +26,7 @@ import {
 } from '@shared/types/config/provider'
 import type { Result } from '@shared/types/result'
 import { errorText } from '@main/utils/error'
+import { isRecord } from '@main/utils/input'
 import { paths } from '../paths'
 
 export const PROVIDER_VERSION = 1
@@ -36,10 +37,6 @@ const WINDOWS_RENAME_RETRY_DELAYS_MS = [20, 40, 80]
 
 export function emptyProvider(): ProviderState {
   return { version: PROVIDER_VERSION, llm: [], vision: [], audio: [] }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function isPositiveNumber(value: unknown): value is number {

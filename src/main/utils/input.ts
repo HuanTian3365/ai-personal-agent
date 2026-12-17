@@ -9,3 +9,8 @@ export function objectInput(request: unknown): Record<string, unknown> | null {
   if (request === null || typeof request !== 'object') return null
   return request as Record<string, unknown>
 }
+
+/** 是不是普通对象 | null 与数组都不算 */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}

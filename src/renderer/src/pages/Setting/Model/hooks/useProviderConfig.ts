@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { providerApi } from '@renderer/lib/ipc'
-import type {
-  ProviderEntry,
-  ProviderKind,
-  ProviderModel,
-  ProviderProtocol
-} from '@shared/types/config/provider'
+import type { ProviderEntry, ProviderEntryInput, ProviderKind } from '@shared/types/config/provider'
 import type {
   ProviderFetchModelsReq,
   ProviderFetchModelsRes,
@@ -13,19 +8,8 @@ import type {
   ProviderTestModelRes
 } from '@shared/types/ipcContract'
 
-/** 弹窗表单提交的草稿 | id 为 null 表示新增 */
-export interface ProviderDraft {
-  id: string | null
-  name: string
-  protocol: ProviderProtocol
-  baseUrl: string
-  apiKey: string
-  models: ProviderModel[]
-  /** 已解析成数字的 provider 级默认上下文窗口 */
-  defaultContextWindow: number
-  /** 已解析成数字的 provider 级默认最大输出 */
-  defaultMaxTokens: number
-}
+/** 弹窗表单提交的草稿 | 与保存入参同形（id 为 null 表示新增） */
+export type ProviderDraft = ProviderEntryInput
 
 export interface UseProviderConfigResult {
   /** 大语言模型配置列表 */
@@ -69,7 +53,7 @@ export function useProviderConfig(): UseProviderConfigResult {
       setLoadError(null)
       setProviders(res.data.llm)
     } catch (error) {
-      setLoadError(`读取模型配置调用失败：${errorMessage(error)}`)
+      setLoadError(`读取模型配置失败：${errorMessage(error)}`)
     } finally {
       setIsLoading(false)
     }
@@ -83,19 +67,7 @@ export function useProviderConfig(): UseProviderConfigResult {
   const save = useCallback(
     async (kind: ProviderKind, draft: ProviderDraft): Promise<string | null> => {
       try {
-        const res = await providerApi.save({
-          kind,
-          entry: {
-            id: draft.id,
-            name: draft.name,
-            protocol: draft.protocol,
-            baseUrl: draft.baseUrl,
-            apiKey: draft.apiKey,
-            models: draft.models,
-            defaultContextWindow: draft.defaultContextWindow,
-            defaultMaxTokens: draft.defaultMaxTokens
-          }
-        })
+        const res = await providerApi.save({ kind, entry: draft })
         if (!res.success) return res.error
         await refresh()
         return null

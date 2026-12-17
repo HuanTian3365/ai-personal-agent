@@ -30,7 +30,7 @@ export default function ModelProviderList({
         className="rounded-lg border border-dashed border-destructive/40 px-4 py-6 text-center text-sm text-destructive"
         data-role={UI_ROLES.settingsModelList}
       >
-        读取模型配置失败：{loadError}
+        {loadError}
       </div>
     )
   }

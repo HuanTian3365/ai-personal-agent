@@ -11,6 +11,7 @@
 import type { ProviderProtocol } from '@shared/types/config/provider'
 import type { ProviderModelCandidate } from '@shared/types/ipcContract'
 import type { Result } from '@shared/types/result'
+import { isRecord } from '@main/utils/input'
 
 /** 拉模型列表超时（ms） */
 const FETCH_MODELS_TIMEOUT_MS = 15000
@@ -30,10 +31,6 @@ export interface TestModelInput {
   baseUrl: string
   apiKey: string
   modelId: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** 去尾部斜杠 */
@@ -157,6 +154,59 @@ function extractProviderError(text: string): string | null {
   return text
 }
 
+/** 发请求并读完整响应体 | 超时 / 网络不通用我们自己的文案（带动作前缀） */
+interface ProviderTextResponse {
+  ok: true
+  status: number
+  text: string
+}
+interface ProviderTextError {
+  ok: false
+  error: string
+}
+
+/**
+ * 发请求并读完响应体 | 非 2xx 也算 ok（交给调用方原样展示服务商错误）
+ *
+ * 超时与网络不通是我们自己的错误，文案 = 动作 + 超时（N 秒）/ 动作 + 失败 + 原始 message。
+ */
+async function requestProviderText(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  actionLabel: string
+): Promise<ProviderTextResponse | ProviderTextError> {
+  let response: Response
+  let text: string
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+    text = await response.text()
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      return { ok: false, error: `${actionLabel}超时（${timeoutMs / 1000} 秒）` }
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    return { ok: false, error: `${actionLabel}失败：${message}` }
+  }
+  return { ok: true, status: response.status, text }
+}
+
+/** 服务商错误（HTTP 非 2xx）原样取出；响应体为空时只报状态码 */
+function providerHttpError(status: number, text: string, actionLabel: string): string {
+  const providerError = extractProviderError(text)
+  if (providerError !== null) return providerError
+  return `${actionLabel}失败：HTTP ${status}`
+}
+
+/** 把响应体当 JSON 解析 | 不合法返回 null */
+function parseJsonText(text: string): { ok: true; payload: unknown } | { ok: false } {
+  try {
+    return { ok: true, payload: JSON.parse(text) }
+  } catch {
+    return { ok: false }
+  }
+}
+
 /** 解析模型列表响应：取 data[].id，name 优先 display_name，没有用 id；按 id 去重 */
 function parseModelsPayload(payload: unknown): ProviderModelCandidate[] | null {
   if (!isRecord(payload) || !Array.isArray(payload.data)) return null
@@ -181,45 +231,20 @@ export async function fetchProviderModels(
   input: FetchModelsInput
 ): Promise<Result<ProviderModelCandidate[]>> {
   const adapter = PROTOCOL_ADAPTERS[input.protocol]
-  const url = adapter.buildModelsUrl(input.baseUrl)
-  const headers = adapter.buildHeaders(input.apiKey)
-
-  let response: Response
-  let text: string
-  try {
-    response = await fetch(url, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(FETCH_MODELS_TIMEOUT_MS)
-    })
-    text = await response.text()
-  } catch (error) {
-    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-      return {
-        success: false,
-        error: `获取模型超时（${FETCH_MODELS_TIMEOUT_MS / 1000} 秒）`
-      }
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { success: false, error: `获取模型失败：${message}` }
+  const request = await requestProviderText(
+    adapter.buildModelsUrl(input.baseUrl),
+    { method: 'GET', headers: adapter.buildHeaders(input.apiKey) },
+    FETCH_MODELS_TIMEOUT_MS,
+    '获取模型'
+  )
+  if (!request.ok) return { success: false, error: request.error }
+  if (request.status < 200 || request.status >= 300) {
+    return { success: false, error: providerHttpError(request.status, request.text, '获取模型') }
   }
 
-  if (!response.ok) {
-    // 服务商错误原样展示：不改写、不加前缀、不截断
-    const providerError = extractProviderError(text)
-    if (providerError !== null) return { success: false, error: providerError }
-    // 响应体为空：服务商没给任何原话，只能报状态码
-    return { success: false, error: `获取模型失败：HTTP ${response.status}` }
-  }
-
-  let payload: unknown
-  try {
-    payload = JSON.parse(text)
-  } catch {
-    return { success: false, error: '获取模型失败：响应不是合法 JSON' }
-  }
-
-  const models = parseModelsPayload(payload)
+  const parsed = parseJsonText(request.text)
+  if (!parsed.ok) return { success: false, error: '获取模型失败：响应不是合法 JSON' }
+  const models = parseModelsPayload(parsed.payload)
   if (models === null) {
     return { success: false, error: '获取模型失败：响应缺少 data 列表' }
   }
@@ -240,36 +265,19 @@ export async function testProviderModel(
   const headers = { ...adapter.buildHeaders(input.apiKey), 'content-type': 'application/json' }
 
   const startedAt = performance.now()
-  let response: Response
-  let text: string
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TEST_MODEL_TIMEOUT_MS)
-    })
-    text = await response.text()
-  } catch (error) {
-    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-      return { success: false, error: `测试超时（${TEST_MODEL_TIMEOUT_MS / 1000} 秒）` }
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { success: false, error: `测试失败：${message}` }
-  }
+  const request = await requestProviderText(
+    url,
+    { method: 'POST', headers, body: JSON.stringify(body) },
+    TEST_MODEL_TIMEOUT_MS,
+    '测试'
+  )
+  if (!request.ok) return { success: false, error: request.error }
   const latencyMs = Math.round(performance.now() - startedAt)
 
-  if (!response.ok) {
-    // 服务商错误原样展示：不改写、不加前缀、不截断
-    const providerError = extractProviderError(text)
-    if (providerError !== null) return { success: false, error: providerError }
-    // 响应体为空：服务商没给任何原话，只能报状态码
-    return { success: false, error: `测试失败：HTTP ${response.status}` }
+  if (request.status < 200 || request.status >= 300) {
+    return { success: false, error: providerHttpError(request.status, request.text, '测试') }
   }
-
-  try {
-    JSON.parse(text)
-  } catch {
+  if (!parseJsonText(request.text).ok) {
     return { success: false, error: '测试失败：响应不是合法 JSON' }
   }
   return { success: true, data: { latencyMs } }
