@@ -34,6 +34,7 @@ import type {
   ProviderTestModelRes
 } from '@shared/types/ipcContract'
 import { PROTOCOL_OPTIONS } from '../protocols'
+import { errorMessage } from '../hooks/useProviderConfig'
 import type { ProviderDraft } from '../hooks/useProviderConfig'
 import ModelApiKeyInput from './ModelApiKeyInput'
 import ModelPickerPanel from './ModelPickerPanel'
@@ -97,14 +98,20 @@ export default function ModelProviderDialog({
     if (isFetching) return
     setIsFetching(true)
     setFetchError(null)
-    const res = await onFetchModels({ protocol, baseUrl, apiKey })
-    setIsFetching(false)
-    if (!res.success) {
-      // 失败保留已选模型与已有候选
-      setFetchError(res.error)
-      return
+    try {
+      const res = await onFetchModels({ protocol, baseUrl, apiKey })
+      if (!res.success) {
+        // 失败保留已选模型与已有候选
+        setFetchError(res.error)
+        return
+      }
+      setCandidates(res.data)
+    } catch (error) {
+      // IPC reject：复位 loading 并把原因显示在按钮下方
+      setFetchError(`获取模型调用失败：${errorMessage(error)}`)
+    } finally {
+      setIsFetching(false)
     }
-    setCandidates(res.data)
   }
 
   function handleToggleCandidate(candidate: ProviderModelCandidate): void {
@@ -127,20 +134,26 @@ export default function ModelProviderDialog({
     if (isSaving) return
     setIsSaving(true)
     setFormError(null)
-    const error = await onSubmit({
-      id: entry?.id ?? null,
-      name,
-      protocol,
-      baseUrl,
-      apiKey,
-      models
-    })
-    setIsSaving(false)
-    if (error !== null) {
-      setFormError(error)
-      return
+    try {
+      const error = await onSubmit({
+        id: entry?.id ?? null,
+        name,
+        protocol,
+        baseUrl,
+        apiKey,
+        models
+      })
+      if (error !== null) {
+        setFormError(error)
+        return
+      }
+      onOpenChange(false)
+    } catch (error) {
+      // IPC reject：复位保存中，把原因显示在原有错误位，弹窗内容保留
+      setFormError(`保存调用失败：${errorMessage(error)}`)
+    } finally {
+      setIsSaving(false)
     }
-    onOpenChange(false)
   }
 
   return (

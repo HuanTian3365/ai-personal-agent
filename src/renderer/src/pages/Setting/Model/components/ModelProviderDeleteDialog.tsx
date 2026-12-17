@@ -11,6 +11,7 @@ import {
 } from '@renderer/components/ui/alert-dialog'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import type { ProviderEntry } from '@shared/types/config/provider'
+import { errorMessage } from '../hooks/useProviderConfig'
 
 interface Props {
   /** 弹窗开关 */
@@ -38,13 +39,19 @@ export default function ModelProviderDeleteDialog({
     if (isDeleting) return
     setIsDeleting(true)
     setError(null)
-    const message = await onConfirm()
-    setIsDeleting(false)
-    if (message !== null) {
-      setError(message)
-      return
+    try {
+      const message = await onConfirm()
+      if (message !== null) {
+        setError(message)
+        return
+      }
+      onOpenChange(false)
+    } catch (error) {
+      // IPC reject：复位删除中，把原因显示在弹窗里
+      setError(`删除调用失败：${errorMessage(error)}`)
+    } finally {
+      setIsDeleting(false)
     }
-    onOpenChange(false)
   }
 
   return (

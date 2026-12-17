@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import type { ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
 import type { ProviderTestModelReq, ProviderTestModelRes } from '@shared/types/ipcContract'
+import { errorMessage } from '../hooks/useProviderConfig'
 import ModelReasoningEffortEditor from './ModelReasoningEffortEditor'
 
 interface Props {
@@ -52,13 +53,21 @@ export default function ModelSelectedList({
   async function handleTestModel(modelId: string): Promise<void> {
     if (testStates[modelId]?.status === 'testing') return
     setTestStates((current) => ({ ...current, [modelId]: { status: 'testing' } }))
-    const res = await onTestModel({ protocol, baseUrl, apiKey, modelId })
-    setTestStates((current) => ({
-      ...current,
-      [modelId]: res.success
-        ? { status: 'success', latencyMs: res.data.latencyMs }
-        : { status: 'error', message: res.error }
-    }))
+    try {
+      const res = await onTestModel({ protocol, baseUrl, apiKey, modelId })
+      setTestStates((current) => ({
+        ...current,
+        [modelId]: res.success
+          ? { status: 'success', latencyMs: res.data.latencyMs }
+          : { status: 'error', message: res.error }
+      }))
+    } catch (error) {
+      // IPC reject（main 没注册通道 / preload 旧等）：不能停在「测试中…」
+      setTestStates((current) => ({
+        ...current,
+        [modelId]: { status: 'error', message: `测试调用失败：${errorMessage(error)}` }
+      }))
+    }
   }
 
   /** 数字输入：空 = 不填；非正整数忽略（受控值不变） */
