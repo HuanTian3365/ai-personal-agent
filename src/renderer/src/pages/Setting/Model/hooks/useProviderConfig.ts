@@ -6,7 +6,6 @@ import type {
   ProviderModel,
   ProviderProtocol
 } from '@shared/types/config/provider'
-import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from '@shared/types/config/provider'
 import type {
   ProviderFetchModelsReq,
   ProviderFetchModelsRes,
@@ -22,6 +21,10 @@ export interface ProviderDraft {
   baseUrl: string
   apiKey: string
   models: ProviderModel[]
+  /** 已解析成数字的 provider 级默认上下文窗口 */
+  defaultContextWindow: number
+  /** 已解析成数字的 provider 级默认最大输出 */
+  defaultMaxTokens: number
 }
 
 export interface UseProviderConfigResult {
@@ -49,7 +52,6 @@ export function errorMessage(error: unknown): string {
 /**
  * 模型配置列表 / 保存 / 删除 / 获取模型
  *
- * provider 级默认值仍写默认常量（E 步才接表单）；
  * 所有 providerApi 调用都兜住 reject，不让调用方永远挂在等待里。
  */
 export function useProviderConfig(): UseProviderConfigResult {
@@ -90,8 +92,8 @@ export function useProviderConfig(): UseProviderConfigResult {
             baseUrl: draft.baseUrl,
             apiKey: draft.apiKey,
             models: draft.models,
-            defaultContextWindow: DEFAULT_CONTEXT_WINDOW,
-            defaultMaxTokens: DEFAULT_MAX_TOKENS
+            defaultContextWindow: draft.defaultContextWindow,
+            defaultMaxTokens: draft.defaultMaxTokens
           }
         })
         if (!res.success) return res.error

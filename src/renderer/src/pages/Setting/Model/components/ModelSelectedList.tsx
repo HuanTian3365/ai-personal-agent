@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import type { ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
 import type { ProviderTestModelReq, ProviderTestModelRes } from '@shared/types/ipcContract'
+import { formatTokenCount, parseTokenCount } from '../tokenCount'
 import { errorMessage } from '../hooks/useProviderConfig'
 import ModelReasoningEffortEditor from './ModelReasoningEffortEditor'
 
@@ -24,6 +25,9 @@ interface Props {
   protocol: ProviderProtocol
   baseUrl: string
   apiKey: string
+  /** 继承到的 provider 级默认值 | 模型行留空时 placeholder 显示它 */
+  inheritedContextWindow: number
+  inheritedMaxTokens: number
   /** 按协议测试一个模型 | 直接转发 Result */
   onTestModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
 }
@@ -41,6 +45,8 @@ export default function ModelSelectedList({
   protocol,
   baseUrl,
   apiKey,
+  inheritedContextWindow,
+  inheritedMaxTokens,
   onTestModel
 }: Props): React.JSX.Element {
   /** 每行测试状态 */
@@ -70,20 +76,16 @@ export default function ModelSelectedList({
     }
   }
 
-  /** 数字输入：空 = 不填；非正整数忽略（受控值不变） */
+  /** token 输入：空 = 继承 provider 默认；带 K/M 的数字转成 token 数；非法忽略（受控值不变） */
   function handleNumberChange(id: string, field: 'contextWindow' | 'maxTokens', raw: string): void {
-    const trimmed = raw.trim()
-    if (trimmed === '') {
-      updateModel(
-        id,
-        field === 'contextWindow' ? { contextWindow: undefined } : { maxTokens: undefined }
-      )
-      return
-    }
-    if (!/^\d+$/.test(trimmed)) return
-    const value = Number(trimmed)
-    if (!Number.isSafeInteger(value) || value <= 0) return
-    updateModel(id, field === 'contextWindow' ? { contextWindow: value } : { maxTokens: value })
+    const parsed = parseTokenCount(raw)
+    if (parsed === undefined) return
+    updateModel(
+      id,
+      field === 'contextWindow'
+        ? { contextWindow: parsed ?? undefined }
+        : { maxTokens: parsed ?? undefined }
+    )
   }
 
   function handleCopyId(id: string): void {
@@ -183,9 +185,11 @@ export default function ModelSelectedList({
                           id={`model-context-${index}`}
                           inputMode="numeric"
                           value={
-                            model.contextWindow === undefined ? '' : String(model.contextWindow)
+                            model.contextWindow === undefined
+                              ? ''
+                              : formatTokenCount(model.contextWindow)
                           }
-                          placeholder="默认"
+                          placeholder={formatTokenCount(inheritedContextWindow)}
                           onChange={(e) =>
                             handleNumberChange(model.id, 'contextWindow', e.target.value)
                           }
@@ -196,8 +200,10 @@ export default function ModelSelectedList({
                         <Input
                           id={`model-max-tokens-${index}`}
                           inputMode="numeric"
-                          value={model.maxTokens === undefined ? '' : String(model.maxTokens)}
-                          placeholder="默认"
+                          value={
+                            model.maxTokens === undefined ? '' : formatTokenCount(model.maxTokens)
+                          }
+                          placeholder={formatTokenCount(inheritedMaxTokens)}
                           onChange={(e) =>
                             handleNumberChange(model.id, 'maxTokens', e.target.value)
                           }

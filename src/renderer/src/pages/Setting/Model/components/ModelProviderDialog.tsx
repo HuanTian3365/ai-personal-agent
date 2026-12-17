@@ -25,7 +25,11 @@ import {
 import { ChevronDownIcon } from 'lucide-react'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
 import type { ProviderEntry, ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
-import { DEFAULT_REASONING_EFFORTS } from '@shared/types/config/provider'
+import {
+  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_MAX_TOKENS,
+  DEFAULT_REASONING_EFFORTS
+} from '@shared/types/config/provider'
 import type {
   ProviderFetchModelsReq,
   ProviderFetchModelsRes,
@@ -33,6 +37,7 @@ import type {
   ProviderTestModelReq,
   ProviderTestModelRes
 } from '@shared/types/ipcContract'
+import { formatTokenCount, parseTokenCount } from '../tokenCount'
 import { PROTOCOL_OPTIONS } from '../protocols'
 import { errorMessage } from '../hooks/useProviderConfig'
 import type { ProviderDraft } from '../hooks/useProviderConfig'
@@ -82,14 +87,31 @@ export default function ModelProviderDialog({
   const [isFetching, setIsFetching] = useState(false)
   /** 拉模型列表失败原因 | null = 没出错 */
   const [fetchError, setFetchError] = useState<string | null>(null)
-  /** 默认上下文窗口 | 占位，E 步才接解析规则与保存 */
-  const [defaultContextWindow, setDefaultContextWindow] = useState('')
-  /** 默认最大输出 | 占位，E 步才接解析规则与保存 */
-  const [defaultMaxTokens, setDefaultMaxTokens] = useState('')
+  /** 默认上下文窗口 | 输入文本，支持数字 / K / M；留空用默认 */
+  const [defaultContextWindow, setDefaultContextWindow] = useState(
+    entry === null ? '' : formatTokenCount(entry.defaultContextWindow)
+  )
+  /** 默认最大输出 | 输入文本，支持数字 / K / M；留空用默认 */
+  const [defaultMaxTokens, setDefaultMaxTokens] = useState(
+    entry === null ? '' : formatTokenCount(entry.defaultMaxTokens)
+  )
   /** 保存失败的原因 | null = 没出错 */
   const [formError, setFormError] = useState<string | null>(null)
   /** 保存中 | 防重复提交 */
   const [isSaving, setIsSaving] = useState(false)
+
+  /** 解析高级区两个输入 | undefined = 非法，null = 留空（用默认） */
+  const parsedDefaultContextWindow = parseTokenCount(defaultContextWindow)
+  const parsedDefaultMaxTokens = parseTokenCount(defaultMaxTokens)
+  /** 模型行 placeholder 用的继承值 | 非法 / 留空时回落到默认 */
+  const inheritedContextWindow =
+    parsedDefaultContextWindow === undefined || parsedDefaultContextWindow === null
+      ? DEFAULT_CONTEXT_WINDOW
+      : parsedDefaultContextWindow
+  const inheritedMaxTokens =
+    parsedDefaultMaxTokens === undefined || parsedDefaultMaxTokens === null
+      ? DEFAULT_MAX_TOKENS
+      : parsedDefaultMaxTokens
 
   /** 当前已选模型 id 集合 | 给候选面板决定勾选状态 */
   const selectedIds = new Set(models.map((model) => model.id))
@@ -132,6 +154,15 @@ export default function ModelProviderDialog({
 
   async function handleSave(): Promise<void> {
     if (isSaving) return
+    // 高级区两个输入先解析校验：非法就不发保存，弹窗内容保留
+    if (parsedDefaultContextWindow === undefined) {
+      setFormError('上下文窗口格式不对：支持数字或 128K / 1M')
+      return
+    }
+    if (parsedDefaultMaxTokens === undefined) {
+      setFormError('最大输出格式不对：支持数字或 128K / 1M')
+      return
+    }
     setIsSaving(true)
     setFormError(null)
     try {
@@ -141,7 +172,9 @@ export default function ModelProviderDialog({
         protocol,
         baseUrl,
         apiKey,
-        models
+        models,
+        defaultContextWindow: parsedDefaultContextWindow ?? DEFAULT_CONTEXT_WINDOW,
+        defaultMaxTokens: parsedDefaultMaxTokens ?? DEFAULT_MAX_TOKENS
       })
       if (error !== null) {
         setFormError(error)
@@ -250,6 +283,8 @@ export default function ModelProviderDialog({
               protocol={protocol}
               baseUrl={baseUrl}
               apiKey={apiKey}
+              inheritedContextWindow={inheritedContextWindow}
+              inheritedMaxTokens={inheritedMaxTokens}
               onTestModel={onTestModel}
             />
 
