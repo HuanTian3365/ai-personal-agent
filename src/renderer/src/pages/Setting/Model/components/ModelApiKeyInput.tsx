@@ -9,14 +9,17 @@ import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import { useState } from 'react'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
+interface Props {
+  /** 密钥值（由弹窗表单持有，编辑时回填） */
+  value: string
+  onChange: (value: string) => void
+}
+
 /**
  * API 密钥输入框 | 默认密码框掩码，眼睛按钮在输入框内部右侧，点眼睛切明文
- * 本期只维护表单本地态，不读写任何存储
  */
-export default function ModelApiKeyInput(): React.JSX.Element {
-  /** 输入的密钥原文 */
-  const [apiKey, setApiKey] = useState('')
-  /** 是否显示明文 */
+export default function ModelApiKeyInput({ value, onChange }: Props): React.JSX.Element {
+  /** 是否显示明文 | 每次弹窗打开重新挂载，默认掩码 */
   const [isVisible, setIsVisible] = useState(false)
 
   return (
@@ -26,8 +29,8 @@ export default function ModelApiKeyInput(): React.JSX.Element {
         <InputGroupInput
           id="model-api-key"
           type={isVisible ? 'text' : 'password'}
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
           placeholder="本地模型可留空"
           autoComplete="off"
           spellCheck={false}

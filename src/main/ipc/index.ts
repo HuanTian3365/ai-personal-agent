@@ -2,6 +2,7 @@ import { IPC } from '../../shared/ipc'
 import registerAgentIpc from './impl/agent'
 import registerExpandIpc from './impl/expand'
 import registerConversationIpc from './impl/conversation'
+import registerProviderIpc from './impl/provider'
 import registerStatusIpc from './impl/status'
 
 // 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
@@ -19,5 +20,6 @@ export default function mount(ipcMain: Electron.IpcMain): void {
   registerAgentIpc(ipcMain)
   registerConversationIpc(ipcMain)
   registerExpandIpc(ipcMain)
+  registerProviderIpc(ipcMain)
   registerStatusIpc(ipcMain)
 }

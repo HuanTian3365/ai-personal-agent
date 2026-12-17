@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@renderer/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel, FieldSet } from '@renderer/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@renderer/components/ui/field'
 import { Input } from '@renderer/components/ui/input'
 import {
   Select,
@@ -24,41 +24,67 @@ import {
 } from '@renderer/components/ui/select'
 import { ChevronDownIcon } from 'lucide-react'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
+import type { ProviderEntry, ProviderProtocol } from '@shared/types/config/provider'
+import { PROTOCOL_OPTIONS } from '../protocols'
+import type { ProviderDraft } from '../hooks/useProviderConfig'
 import ModelApiKeyInput from './ModelApiKeyInput'
 import ModelSelectedList from './ModelSelectedList'
-
-/** 协议下拉选项 | 内部值不变，界面显示中文友好名（目标文档 §3.3） */
-const PROTOCOL_OPTIONS = [
-  { value: 'openai-completions', label: 'OpenAI 兼容' },
-  { value: 'openai-responses', label: 'OpenAI Responses' },
-  { value: 'anthropic-messages', label: 'Anthropic 兼容' }
-] as const
-
-type ModelProtocol = (typeof PROTOCOL_OPTIONS)[number]['value']
 
 interface Props {
   /** 弹窗开关 */
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** 编辑的条目 | null = 新增；每次打开由父组件重挂载，用它做表单初始值 */
+  entry: ProviderEntry | null
+  /** 点保存 | 成功返回 null，失败返回给用户看的错误文案 */
+  onSubmit: (draft: ProviderDraft) => Promise<string | null>
 }
 
-/**
- * 新增 / 编辑模型配置弹窗 | 本期只做静态表单，不接保存、不接 IPC
- */
-export default function ModelProviderDialog({ open, onOpenChange }: Props): React.JSX.Element {
+/** 新增 / 编辑模型配置弹窗 | 保存走 provider:save，失败保留弹窗内容并提示原因 */
+export default function ModelProviderDialog({
+  open,
+  onOpenChange,
+  entry,
+  onSubmit
+}: Props): React.JSX.Element {
+  const isEditing = entry !== null
   /** 名称 */
-  const [name, setName] = useState('')
-  /** 协议 | 默认选第一项，属于表单可见值，不是真实配置 */
-  const [protocol, setProtocol] = useState<ModelProtocol>(PROTOCOL_OPTIONS[0].value)
+  const [name, setName] = useState(entry?.name ?? '')
+  /** 协议 | 新增默认选第一项 */
+  const [protocol, setProtocol] = useState<ProviderProtocol>(
+    entry?.protocol ?? PROTOCOL_OPTIONS[0].value
+  )
   /** API 地址 */
-  const [baseUrl, setBaseUrl] = useState('')
-  /** 默认上下文窗口 | 仅输入框占位，E 步才接解析规则 */
+  const [baseUrl, setBaseUrl] = useState(entry?.baseUrl ?? '')
+  /** API 密钥 | 编辑时回填，默认掩码 */
+  const [apiKey, setApiKey] = useState(entry?.apiKey ?? '')
+  /** 默认上下文窗口 | 占位，E 步才接解析规则与保存 */
   const [defaultContextWindow, setDefaultContextWindow] = useState('')
-  /** 默认最大输出 | 仅输入框占位，E 步才接解析规则 */
+  /** 默认最大输出 | 占位，E 步才接解析规则与保存 */
   const [defaultMaxTokens, setDefaultMaxTokens] = useState('')
+  /** 保存失败的原因 | null = 没出错 */
+  const [formError, setFormError] = useState<string | null>(null)
+  /** 保存中 | 防重复提交 */
+  const [isSaving, setIsSaving] = useState(false)
 
-  /** 保存 / 取消 | 本期都不落盘，只关闭弹窗（B 步接保存） */
-  const handleClose = (): void => onOpenChange(false)
+  async function handleSave(): Promise<void> {
+    if (isSaving) return
+    setIsSaving(true)
+    setFormError(null)
+    const error = await onSubmit({
+      id: entry?.id ?? null,
+      name,
+      protocol,
+      baseUrl,
+      apiKey
+    })
+    setIsSaving(false)
+    if (error !== null) {
+      setFormError(error)
+      return
+    }
+    onOpenChange(false)
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,8 +93,8 @@ export default function ModelProviderDialog({ open, onOpenChange }: Props): Reac
         data-role={UI_ROLES.dialogPanel}
       >
         <DialogHeader>
-          <DialogTitle>新增大语言模型配置</DialogTitle>
-          <DialogDescription>本期只展示表单，保存不会写入配置。</DialogDescription>
+          <DialogTitle>{isEditing ? '编辑大语言模型配置' : '新增大语言模型配置'}</DialogTitle>
+          <DialogDescription>配置保存在本机，本期不接入对话。</DialogDescription>
         </DialogHeader>
 
         <FieldSet>
@@ -120,7 +146,7 @@ export default function ModelProviderDialog({ open, onOpenChange }: Props): Reac
               />
             </Field>
 
-            <ModelApiKeyInput />
+            <ModelApiKeyInput value={apiKey} onChange={setApiKey} />
 
             <div className="flex flex-col gap-2">
               <Button
@@ -176,21 +202,24 @@ export default function ModelProviderDialog({ open, onOpenChange }: Props): Reac
           </FieldGroup>
         </FieldSet>
 
+        <FieldError>{formError}</FieldError>
+
         <DialogFooter>
           <Button
             type="button"
             variant="ghost"
             data-action={UI_ACTIONS.dialogCancel.name}
-            onClick={handleClose}
+            onClick={() => onOpenChange(false)}
           >
             取消
           </Button>
           <Button
             type="button"
+            disabled={isSaving}
             data-action={UI_ACTIONS.settingsModelSave.name}
-            onClick={handleClose}
+            onClick={() => void handleSave()}
           >
-            保存
+            {isSaving ? '保存中…' : '保存'}
           </Button>
         </DialogFooter>
       </DialogContent>

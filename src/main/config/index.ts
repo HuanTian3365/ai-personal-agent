@@ -7,10 +7,20 @@
  * 和 `ipc/index.ts` 一个路子：这里只做编排，不写读文件的细节。
  */
 import { loadConfig } from './file/config'
+import { initProvider } from './file/provider'
 import { initStatus } from './file/status'
 
 /** 配置文件路径：`~/.huanyu/config.json`，开发时 `~/.huanyu-dev/config.json` */
 export { CONFIG_PATH } from './file/config'
+export { PROVIDER_PATH, providerList, providerSave, providerDelete } from './file/provider'
+export type {
+  ProviderState,
+  ProviderEntry,
+  ProviderEntryInput,
+  ProviderModel,
+  ProviderKind,
+  ProviderProtocol
+} from '@shared/types/config/provider'
 export {
   STATUS_PATH,
   getStatus,
@@ -43,4 +53,5 @@ export type {
 export async function initConfig(): Promise<void> {
   await loadConfig()
   await initStatus()
+  await initProvider()
 }

@@ -81,5 +81,14 @@ export const IPC = {
     focusGroup: 'status:focusGroup',
     /** 侧边栏展开状态/宽度 */
     sidebarUpdate: 'status:sidebarUpdate'
+  },
+  /** 模型配置 | 读写 provider.json（本期不接 core） */
+  provider: {
+    /** 读全部配置（含明文 apiKey，供编辑回填） */
+    list: 'provider:list',
+    /** 保存一条 | 按 id 替换或新增（id 为空 = 新增，main 生成） */
+    save: 'provider:save',
+    /** 按 id 删除一条 */
+    delete: 'provider:delete'
   }
 } as const

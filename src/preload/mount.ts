@@ -3,6 +3,7 @@ import { IPC } from '../shared/ipc'
 import agentApi from './api/agent'
 import expandApi from './api/expand'
 import conversationApi from './api/conversation'
+import providerApi from './api/provider'
 import statusApi from './api/status'
 
 /**
@@ -16,6 +17,7 @@ const api = {
   // conversationApi 是 { workspace, group, conversation }，展开后与原有扁平结构一致
   ...conversationApi,
   expand: expandApi,
+  provider: providerApi,
   status: statusApi
 }
 

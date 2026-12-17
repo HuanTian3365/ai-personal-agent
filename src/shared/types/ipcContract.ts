@@ -14,6 +14,7 @@
  */
 
 import type { AgentEventEnvelope } from './agentEvent'
+import type { ProviderEntryInput, ProviderKind, ProviderState } from './config/provider'
 import type { StatusScroll, StatusState } from './config/status'
 import type { HYEQueueItem } from './hyExpand'
 import type { MessageEventSend, TurnMessage } from './message'
@@ -191,3 +192,24 @@ export interface StatusSidebarUpdateReq {
 }
 export type StatusSidebarUpdateRes = Result
 export type StatusSidebarUpdateFun = (request: StatusSidebarUpdateReq) => StatusSidebarUpdateRes
+
+/** ====================  provider  ==================== */
+
+// ========== 读全部模型配置
+export type ProviderListRes = Result<ProviderState>
+export type ProviderListFun = () => ProviderListRes
+
+// ========== 保存一条模型配置 | id 为空 = 新增，main 生成
+export interface ProviderSaveReq {
+  kind: ProviderKind
+  entry: ProviderEntryInput
+}
+export type ProviderSaveRes = Result
+export type ProviderSaveFun = (request: ProviderSaveReq) => ProviderSaveRes
+
+// ========== 删除一条模型配置
+export interface ProviderDeleteReq {
+  id: string
+}
+export type ProviderDeleteRes = Result
+export type ProviderDeleteFun = (request: ProviderDeleteReq) => ProviderDeleteRes

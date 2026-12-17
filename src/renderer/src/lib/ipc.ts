@@ -31,6 +31,8 @@ import type {
   GroupRenameReq,
   GroupReorderReq,
   MessageListReq,
+  ProviderDeleteReq,
+  ProviderSaveReq,
   StatusFocusGroupReq,
   StatusScrollUpdateReq,
   StatusSessionArchiveReq,
@@ -121,4 +123,13 @@ export const statusApi = {
   focusGroup: (request: StatusFocusGroupReq) => window.api.status.focusGroup(request),
   /** 侧边栏展开状态/宽度 */
   sidebarUpdate: (request: StatusSidebarUpdateReq) => window.api.status.sidebarUpdate(request)
+}
+
+export const providerApi = {
+  /** 读全部模型配置 */
+  list: () => window.api.provider.list(),
+  /** 保存一条模型配置 | 按 id 替换或新增 */
+  save: (request: ProviderSaveReq) => window.api.provider.save(request),
+  /** 删除一条模型配置 */
+  delete: (request: ProviderDeleteReq) => window.api.provider.delete(request)
 }

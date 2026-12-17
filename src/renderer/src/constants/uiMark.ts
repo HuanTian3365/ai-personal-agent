@@ -218,6 +218,18 @@ export const UI_ACTIONS = {
   /** 模型配置表单协议下拉 | 值走 select 的 value */
   settingsModelProtocolSelect: {
     name: 'settings-model-protocol-select'
+  },
+  /** 模型配置行「编辑」 | 打开编辑弹窗 */
+  settingsModelEdit: {
+    name: 'settings-model-edit'
+  },
+  /** 模型配置行「删除」 | 打开删除二次确认 */
+  settingsModelDelete: {
+    name: 'settings-model-delete'
+  },
+  /** 删除模型配置弹窗「删除」 | 确认删除 */
+  settingsModelDeleteConfirm: {
+    name: 'settings-model-delete-confirm'
   }
 } as const
 
@@ -255,7 +267,7 @@ export const UI_ROLES = {
   settingsPanel: 'settings-panel',
   /** 新会话 hero 区（logo + 标题；输入框在它下方） */
   chatHero: 'chat-hero',
-  /** 弹窗面板 | 四个弹窗共用，靠内部 submit action 区分 */
+  /** 弹窗面板 | 各弹窗共用，靠内部 submit action 区分 */
   dialogPanel: 'dialog-panel',
   /** 模型页主体（各类型分区的容器） */
   settingsModelPage: 'settings-model-page',
@@ -263,6 +275,8 @@ export const UI_ROLES = {
   settingsModelSection: 'settings-model-section',
   /** 大语言模型区的配置列表 / 空状态容器 */
   settingsModelList: 'settings-model-list',
+  /** 大语言模型区的一条配置 */
+  settingsModelRow: 'settings-model-row',
   /** 已选模型列表 */
   settingsModelSelectedList: 'settings-model-selected-list'
 } as const
