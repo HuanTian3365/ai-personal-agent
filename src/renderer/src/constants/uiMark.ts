@@ -194,6 +194,30 @@ export const UI_ACTIONS = {
   /** 用量浮层 Trigger */
   turnUsageOpen: {
     name: 'turn-usage-open'
+  },
+  /** 模型页「新增」 | 空状态与有配置时组内新增同语义 */
+  settingsModelAdd: {
+    name: 'settings-model-add'
+  },
+  /** 模型配置表单「保存」 */
+  settingsModelSave: {
+    name: 'settings-model-save'
+  },
+  /** 模型配置表单「获取模型」 | 本期只占位，点了不发请求 */
+  settingsModelFetch: {
+    name: 'settings-model-fetch'
+  },
+  /** 模型配置表单 API 密钥眼睛 | 正反状态走 data-hy-visible */
+  settingsModelKeyToggle: {
+    name: 'settings-model-key-toggle'
+  },
+  /** 模型配置表单「高级」折叠 Trigger */
+  settingsModelAdvancedToggle: {
+    name: 'settings-model-advanced-toggle'
+  },
+  /** 模型配置表单协议下拉 | 值走 select 的 value */
+  settingsModelProtocolSelect: {
+    name: 'settings-model-protocol-select'
   }
 } as const
 
@@ -232,7 +256,15 @@ export const UI_ROLES = {
   /** 新会话 hero 区（logo + 标题；输入框在它下方） */
   chatHero: 'chat-hero',
   /** 弹窗面板 | 四个弹窗共用，靠内部 submit action 区分 */
-  dialogPanel: 'dialog-panel'
+  dialogPanel: 'dialog-panel',
+  /** 模型页主体（各类型分区的容器） */
+  settingsModelPage: 'settings-model-page',
+  /** 模型页里的一个类型分区 */
+  settingsModelSection: 'settings-model-section',
+  /** 大语言模型区的配置列表 / 空状态容器 */
+  settingsModelList: 'settings-model-list',
+  /** 已选模型列表 */
+  settingsModelSelectedList: 'settings-model-selected-list'
 } as const
 
 /** 所有已登记的动作名 */
