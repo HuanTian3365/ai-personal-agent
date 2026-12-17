@@ -1,4 +1,5 @@
 import { agentApi, conversationApi, statusApi } from '@renderer/lib/ipc'
+import { errorMessage } from '@renderer/utils/error'
 import { useMcpBridge } from '@renderer/mcp/bridge'
 import {
   focusGroup,
@@ -193,7 +194,7 @@ export function useTurns(
         if (cancelled) return
         readyRef.current = true
         pendingRef.current = []
-        setError(err instanceof Error ? err.message : String(err))
+        setError(errorMessage(err))
       } finally {
         if (!cancelled) setIsLoading(false)
       }

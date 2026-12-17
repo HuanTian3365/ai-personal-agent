@@ -1,64 +1,21 @@
 import { Button } from '@renderer/components/ui/button'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderEntry } from '@shared/types/config/provider'
-import { protocolLabel } from '../protocols'
+import type { LlmProviderEntry } from '@shared/types/config/provider'
+import { llmProtocolLabel } from '../protocols'
 
 interface Props {
   /** 大语言模型配置列表 */
-  providers: ProviderEntry[]
-  /** 首次读取中 */
-  isLoading: boolean
-  /** 读列表失败原因 | null = 没出错 */
-  loadError: string | null
+  providers: LlmProviderEntry[]
   /** 点行上「编辑」 */
-  onEdit: (entry: ProviderEntry) => void
+  onEdit: (entry: LlmProviderEntry) => void
   /** 点行上「删除」 */
-  onDelete: (entry: ProviderEntry) => void
+  onDelete: (entry: LlmProviderEntry) => void
 }
 
-/** 大语言模型区配置列表 | 空状态 / 一条一行（name、协议中文名、baseUrl、已选 N 个模型 + 编辑 / 删除） */
-export default function ModelProviderList({
-  providers,
-  isLoading,
-  loadError,
-  onEdit,
-  onDelete
-}: Props): React.JSX.Element {
-  if (loadError !== null) {
-    return (
-      <div
-        className="rounded-lg border border-dashed border-destructive/40 px-4 py-6 text-center text-sm text-destructive"
-        data-role={UI_ROLES.settingsModelList}
-      >
-        {loadError}
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div
-        className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground"
-        data-role={UI_ROLES.settingsModelList}
-      >
-        读取中…
-      </div>
-    )
-  }
-
-  if (providers.length === 0) {
-    return (
-      <div
-        className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground"
-        data-role={UI_ROLES.settingsModelList}
-      >
-        还没有大语言模型配置
-      </div>
-    )
-  }
-
+/** 大语言模型配置列表的行 | 一条一行（名称、协议中文名、API 地址、已选 N 个模型 + 编辑 / 删除） */
+export default function LlmProviderList({ providers, onEdit, onDelete }: Props): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-2" data-role={UI_ROLES.settingsModelList}>
+    <>
       {providers.map((entry) => (
         <div
           key={entry.id}
@@ -70,7 +27,7 @@ export default function ModelProviderList({
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">{entry.name}</span>
               <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                {protocolLabel(entry.protocol)}
+                {llmProtocolLabel(entry.protocol)}
               </span>
             </div>
             <span className="truncate text-xs text-muted-foreground">{entry.baseUrl}</span>
@@ -98,6 +55,6 @@ export default function ModelProviderList({
           </div>
         </div>
       ))}
-    </div>
+    </>
   )
 }

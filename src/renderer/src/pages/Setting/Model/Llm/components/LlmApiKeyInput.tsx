@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
 
 interface Props {
-  /** 密钥值（由弹窗表单持有，编辑时回填） */
+  /** 密钥值（由表单持有，编辑时回填） */
   value: string
   onChange: (value: string) => void
 }
@@ -18,7 +18,7 @@ interface Props {
 /**
  * API 密钥输入框 | 默认密码框掩码，眼睛按钮在输入框内部右侧，点眼睛切明文
  */
-export default function ModelApiKeyInput({ value, onChange }: Props): React.JSX.Element {
+export default function LlmApiKeyInput({ value, onChange }: Props): React.JSX.Element {
   /** 是否显示明文 | 每次弹窗打开重新挂载，默认掩码 */
   const [isVisible, setIsVisible] = useState(false)
 

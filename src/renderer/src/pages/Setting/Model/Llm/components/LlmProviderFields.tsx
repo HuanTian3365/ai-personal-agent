@@ -8,17 +8,17 @@ import {
   SelectValue
 } from '@renderer/components/ui/select'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
-import type { ProviderProtocol } from '@shared/types/config/provider'
-import { PROTOCOL_OPTIONS } from '../protocols'
-import ModelApiKeyInput from './ModelApiKeyInput'
+import type { LlmProviderProtocol } from '@shared/types/config/provider'
+import { LLM_PROTOCOL_OPTIONS } from '../protocols'
+import LlmApiKeyInput from './LlmApiKeyInput'
 
 interface Props {
   /** 名称 */
   name: string
   onChangeName: (value: string) => void
   /** 协议 | 内部值，界面显示中文名 */
-  protocol: ProviderProtocol
-  onChangeProtocol: (value: ProviderProtocol) => void
+  protocol: LlmProviderProtocol
+  onChangeProtocol: (value: LlmProviderProtocol) => void
   /** API 地址 */
   baseUrl: string
   onChangeBaseUrl: (value: string) => void
@@ -27,8 +27,8 @@ interface Props {
   onChangeApiKey: (value: string) => void
 }
 
-/** 模型配置弹窗的基本信息区 | 名称 / 协议 / API 地址 / API 密钥 */
-export default function ModelProviderFields({
+/** 大语言模型表单的基本信息区 | 名称 / 协议 / API 地址 / API 密钥 */
+export default function LlmProviderFields({
   name,
   onChangeName,
   protocol,
@@ -53,7 +53,7 @@ export default function ModelProviderFields({
       <Field>
         <FieldLabel htmlFor="model-protocol">协议</FieldLabel>
         <Select
-          items={PROTOCOL_OPTIONS}
+          items={LLM_PROTOCOL_OPTIONS}
           value={protocol}
           onValueChange={(value) => {
             if (value !== null) onChangeProtocol(value)
@@ -67,7 +67,7 @@ export default function ModelProviderFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {PROTOCOL_OPTIONS.map((option) => (
+            {LLM_PROTOCOL_OPTIONS.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}
               </SelectItem>
@@ -87,7 +87,7 @@ export default function ModelProviderFields({
         />
       </Field>
 
-      <ModelApiKeyInput value={apiKey} onChange={onChangeApiKey} />
+      <LlmApiKeyInput value={apiKey} onChange={onChangeApiKey} />
     </>
   )
 }

@@ -15,9 +15,9 @@
 
 import type { AgentEventEnvelope } from './agentEvent'
 import type {
-  ProviderEntryInput,
+  LlmProviderEntryInput,
+  LlmProviderProtocol,
   ProviderKind,
-  ProviderProtocol,
   ProviderState
 } from './config/provider'
 import type { StatusScroll, StatusState } from './config/status'
@@ -205,9 +205,13 @@ export type ProviderListRes = Result<ProviderState>
 export type ProviderListFun = () => ProviderListRes
 
 // ========== 保存一条模型配置 | id 为空 = 新增，main 生成
+/**
+ * 通道按类型通用，kind 决定存进 provider.json 哪一组；
+ * entry 目前只有大语言模型的形状，接入视觉 / 音频时按 kind 收窄成各自的入参。
+ */
 export interface ProviderSaveReq {
   kind: ProviderKind
-  entry: ProviderEntryInput
+  entry: LlmProviderEntryInput
 }
 export type ProviderSaveRes = Result
 export type ProviderSaveFun = (request: ProviderSaveReq) => ProviderSaveRes
@@ -220,26 +224,26 @@ export type ProviderDeleteRes = Result
 export type ProviderDeleteFun = (request: ProviderDeleteReq) => ProviderDeleteRes
 
 // ========== 按协议拉模型列表 | 不落盘
-export interface ProviderFetchModelsReq {
-  protocol: ProviderProtocol
+export interface LlmFetchModelsReq {
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
 }
 /** 拉回的候选模型 | 只用于勾选，不落盘 */
-export interface ProviderModelCandidate {
+export interface LlmModelCandidate {
   id: string
   name: string
 }
-export type ProviderFetchModelsRes = Result<ProviderModelCandidate[]>
-export type ProviderFetchModelsFun = (request: ProviderFetchModelsReq) => ProviderFetchModelsRes
+export type LlmFetchModelsRes = Result<LlmModelCandidate[]>
+export type LlmFetchModelsFun = (request: LlmFetchModelsReq) => LlmFetchModelsRes
 
 // ========== 按协议测试一个模型 | 发一条极短请求
-export interface ProviderTestModelReq {
-  protocol: ProviderProtocol
+export interface LlmTestModelReq {
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
   modelId: string
 }
 /** 成功返回延迟（ms）；失败原因由 error 带回 */
-export type ProviderTestModelRes = Result<{ latencyMs: number }>
-export type ProviderTestModelFun = (request: ProviderTestModelReq) => ProviderTestModelRes
+export type LlmTestModelRes = Result<{ latencyMs: number }>
+export type LlmTestModelFun = (request: LlmTestModelReq) => LlmTestModelRes

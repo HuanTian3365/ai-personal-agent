@@ -1,21 +1,27 @@
+/**
+ * 模型配置的 IPC 入口
+ *
+ * 这里只做「入参是不是这个形状」的收窄；业务规则（协议取值、地址格式、模型字段范围）
+ * 由存储层 `main/config/file/provider.ts` 维护，拉模型 / 测试模型交给 `main/lib/providerClient.ts`。
+ */
 import { IPC } from '../../../shared/ipc'
 import { providerDelete, providerList, providerSave, validateProviderBaseUrl } from '../../config'
 import { fetchProviderModels, testProviderModel } from '@main/lib/providerClient'
 import { objectInput } from '@main/utils/input'
-import { PROVIDER_KINDS, PROVIDER_PROTOCOLS } from '@shared/types/config/provider'
+import { LLM_PROTOCOLS, PROVIDER_KINDS } from '@shared/types/config/provider'
 import type {
-  ProviderEntryInput,
-  ProviderKind,
-  ProviderModel,
-  ProviderProtocol,
-  ProviderReasoningEffort
+  LlmProviderEntryInput,
+  LlmProviderModel,
+  LlmProviderProtocol,
+  LlmProviderReasoningEffort,
+  ProviderKind
 } from '@shared/types/config/provider'
 import type { Result } from '@shared/types/result'
 
-function readModels(value: unknown): ProviderModel[] | null {
+function readLlmModels(value: unknown): LlmProviderModel[] | null {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) return null
-  const models: ProviderModel[] = []
+  const models: LlmProviderModel[] = []
   for (const item of value) {
     if (item === null || typeof item !== 'object' || Array.isArray(item)) return null
     const raw = item as Record<string, unknown>
@@ -34,7 +40,7 @@ function readModels(value: unknown): ProviderModel[] | null {
     ) {
       return null
     }
-    let reasoningEfforts: ProviderReasoningEffort[] | undefined
+    let reasoningEfforts: LlmProviderReasoningEffort[] | undefined
     if (raw.reasoningEfforts !== undefined) {
       if (!Array.isArray(raw.reasoningEfforts)) return null
       reasoningEfforts = []
@@ -48,7 +54,7 @@ function readModels(value: unknown): ProviderModel[] | null {
         reasoningEfforts.push({ label: effort.label, value: effort.value })
       }
     }
-    const model: ProviderModel = {
+    const model: LlmProviderModel = {
       id: raw.id,
       name: typeof raw.name === 'string' ? raw.name : raw.id
     }
@@ -61,8 +67,8 @@ function readModels(value: unknown): ProviderModel[] | null {
   return models
 }
 
-/** 把 unknown 的 entry 收窄成 ProviderEntryInput | 字段类型不对返回 null */
-function readEntryInput(value: unknown): ProviderEntryInput | null {
+/** 把 unknown 的大语言模型条目收窄成保存入参 | 字段类型不对返回 null */
+function readLlmEntryInput(value: unknown): LlmProviderEntryInput | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
   const raw = value as Record<string, unknown>
   if (raw.id !== null && raw.id !== undefined && typeof raw.id !== 'string') return null
@@ -70,7 +76,7 @@ function readEntryInput(value: unknown): ProviderEntryInput | null {
   if (typeof raw.protocol !== 'string') return null
   if (typeof raw.baseUrl !== 'string') return null
   if (raw.apiKey !== undefined && typeof raw.apiKey !== 'string') return null
-  const models = readModels(raw.models)
+  const models = readLlmModels(raw.models)
   if (models === null) return null
   if (typeof raw.defaultContextWindow !== 'number' || !Number.isFinite(raw.defaultContextWindow)) {
     return null
@@ -82,7 +88,7 @@ function readEntryInput(value: unknown): ProviderEntryInput | null {
     id: typeof raw.id === 'string' ? raw.id : null,
     name: raw.name,
     // 枚举校验在存储层（config/file/provider.ts）
-    protocol: raw.protocol as ProviderProtocol,
+    protocol: raw.protocol as LlmProviderProtocol,
     baseUrl: raw.baseUrl,
     apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
     models,
@@ -91,20 +97,17 @@ function readEntryInput(value: unknown): ProviderEntryInput | null {
   }
 }
 
-/** 拉模型 / 测试模型共用的连接入参 */
-interface ConnectionInput {
-  protocol: ProviderProtocol
+/** 拉模型 / 测试模型共用的连接入参（两者都按 LLM 协议说话） */
+interface LlmConnectionInput {
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
 }
 
 /** 校验 protocol / baseUrl / apiKey | 失败返回给用户看的一句话 */
-function readConnectionInput(fields: Record<string, unknown>): Result<ConnectionInput> {
+function readLlmConnectionInput(fields: Record<string, unknown>): Result<LlmConnectionInput> {
   const { protocol, baseUrl, apiKey } = fields
-  if (
-    typeof protocol !== 'string' ||
-    !(PROVIDER_PROTOCOLS as readonly string[]).includes(protocol)
-  ) {
+  if (typeof protocol !== 'string' || !(LLM_PROTOCOLS as readonly string[]).includes(protocol)) {
     return { success: false, error: '协议不合法' }
   }
   if (typeof baseUrl !== 'string') {
@@ -118,14 +121,13 @@ function readConnectionInput(fields: Record<string, unknown>): Result<Connection
   return {
     success: true,
     data: {
-      protocol: protocol as ProviderProtocol,
+      protocol: protocol as LlmProviderProtocol,
       baseUrl: baseUrl.trim(),
       apiKey: typeof apiKey === 'string' ? apiKey : ''
     }
   }
 }
 
-/** 模型配置的 IPC 入口 | 校验由存储层（config/file/provider.ts）维护 */
 export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.provider.list, () => ({ success: true, data: providerList() }))
 
@@ -136,7 +138,7 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
     if (typeof kind !== 'string' || !(PROVIDER_KINDS as readonly string[]).includes(kind)) {
       return { success: false, error: '模型类型不合法' }
     }
-    const input = readEntryInput(entry)
+    const input = readLlmEntryInput(entry)
     if (input === null) return { success: false, error: '模型配置入参不合法' }
     return providerSave(kind as ProviderKind, input)
   })
@@ -154,7 +156,7 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.provider.fetchModels, async (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
-    const connection = readConnectionInput(fields)
+    const connection = readLlmConnectionInput(fields)
     if (!connection.success) return connection
     return fetchProviderModels(connection.data)
   })
@@ -162,7 +164,7 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.provider.testModel, async (_event, request: unknown) => {
     const fields = objectInput(request)
     if (fields === null) return { success: false, error: '入参必须是对象' }
-    const connection = readConnectionInput(fields)
+    const connection = readLlmConnectionInput(fields)
     if (!connection.success) return connection
     const { modelId } = fields
     if (typeof modelId !== 'string' || modelId.trim() === '') {

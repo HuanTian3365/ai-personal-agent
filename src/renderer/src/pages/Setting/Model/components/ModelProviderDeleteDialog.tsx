@@ -10,24 +10,23 @@ import {
   AlertDialogTitle
 } from '@renderer/components/ui/alert-dialog'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderEntry } from '@shared/types/config/provider'
-import { errorMessage } from '../hooks/useProviderConfig'
+import { errorMessage } from '@renderer/utils/error'
 
 interface Props {
   /** 弹窗开关 */
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** 待删除的条目；每次打开由父组件重挂载 */
-  entry: ProviderEntry | null
+  /** 待删除条目的显示名 | null = 没选中（各类型都只用到名字） */
+  targetName: string | null
   /** 确认删除 | 成功返回 null，失败返回给用户看的错误文案 */
   onConfirm: () => Promise<string | null>
 }
 
-/** 删除模型配置二次确认弹窗 */
+/** 删除模型配置的二次确认弹窗（各类型共用）| 只按名字确认，不认识具体条目形状 */
 export default function ModelProviderDeleteDialog({
   open,
   onOpenChange,
-  entry,
+  targetName,
   onConfirm
 }: Props): React.JSX.Element {
   /** 删除中 | 防重复提交 */
@@ -60,7 +59,7 @@ export default function ModelProviderDeleteDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>删除模型配置</AlertDialogTitle>
           <AlertDialogDescription>
-            确定删除「{entry?.name ?? ''}」吗？删除后不可恢复。
+            确定删除「{targetName ?? ''}」吗？删除后不可恢复。
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error !== null && (

@@ -1,27 +1,27 @@
 import { Field, FieldLabel } from '@renderer/components/ui/field'
 import { UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
-import type { ProviderTestModelReq, ProviderTestModelRes } from '@shared/types/ipcContract'
-import ModelSelectedRow from './ModelSelectedRow'
+import type { LlmProviderModel, LlmProviderProtocol } from '@shared/types/config/provider'
+import type { LlmTestModelReq, LlmTestModelRes } from '@shared/types/ipcContract'
+import LlmSelectedRow from './LlmSelectedRow'
 
 interface Props {
   /** 已选模型 */
-  models: ProviderModel[]
+  models: LlmProviderModel[]
   /** 修改已选模型（字段编辑） */
-  onChange: (models: ProviderModel[]) => void
+  onChange: (models: LlmProviderModel[]) => void
   /** 当前表单的连接信息 | 测试用（不用先保存） */
-  protocol: ProviderProtocol
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
   /** 继承到的 provider 级默认值 | 模型行留空时 placeholder 显示它 */
   inheritedContextWindow: number
   inheritedMaxTokens: number
   /** 按协议测试一个模型 | 直接转发 Result */
-  onTestModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
+  onTestModel: (request: LlmTestModelReq) => Promise<LlmTestModelRes>
 }
 
-/** 已选模型列表 | 空状态 + 一行一条（行内展开 / 测试在 ModelSelectedRow） */
-export default function ModelSelectedList({
+/** 已选模型列表 | 空状态 + 一行一条（行内展开 / 测试在 LlmSelectedRow） */
+export default function LlmSelectedList({
   models,
   onChange,
   protocol,
@@ -50,7 +50,7 @@ export default function ModelSelectedList({
       <FieldLabel>已选模型</FieldLabel>
       <div className="flex flex-col gap-2" data-role={UI_ROLES.settingsModelSelectedList}>
         {models.map((model, index) => (
-          <ModelSelectedRow
+          <LlmSelectedRow
             key={model.id}
             model={model}
             index={index}

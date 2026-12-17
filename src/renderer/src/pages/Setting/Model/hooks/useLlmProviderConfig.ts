@@ -1,45 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
 import { providerApi } from '@renderer/lib/ipc'
-import type { ProviderEntry, ProviderEntryInput, ProviderKind } from '@shared/types/config/provider'
+import { errorMessage } from '@renderer/utils/error'
+import { LLM_KIND } from '@shared/types/config/provider'
+import type { LlmProviderEntry, LlmProviderEntryInput } from '@shared/types/config/provider'
 import type {
-  ProviderFetchModelsReq,
-  ProviderFetchModelsRes,
-  ProviderTestModelReq,
-  ProviderTestModelRes
+  LlmFetchModelsReq,
+  LlmFetchModelsRes,
+  LlmTestModelReq,
+  LlmTestModelRes
 } from '@shared/types/ipcContract'
 
-/** 弹窗表单提交的草稿 | 与保存入参同形（id 为 null 表示新增） */
-export type ProviderDraft = ProviderEntryInput
-
-export interface UseProviderConfigResult {
+export interface UseLlmProviderConfigResult {
   /** 大语言模型配置列表 */
-  providers: ProviderEntry[]
+  providers: LlmProviderEntry[]
   /** 首次读取中 */
   isLoading: boolean
   /** 读列表失败原因 | null = 没出错 */
   loadError: string | null
   /** 保存一条 | 成功返回 null，失败返回给用户看的错误文案 */
-  save: (kind: ProviderKind, draft: ProviderDraft) => Promise<string | null>
+  save: (draft: LlmProviderEntryInput) => Promise<string | null>
   /** 删除一条 | 成功返回 null，失败返回给用户看的错误文案 */
   remove: (id: string) => Promise<string | null>
   /** 按协议拉模型列表 | 不落盘，直接转发 Result */
-  fetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
+  fetchModels: (request: LlmFetchModelsReq) => Promise<LlmFetchModelsRes>
   /** 按协议测试一个模型 | 直接转发 Result */
-  testModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
-}
-
-/** 把 catch 到的异常转成一句能显示的话 | IPC invoke reject 时 message 就是原因 */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  testModel: (request: LlmTestModelReq) => Promise<LlmTestModelRes>
 }
 
 /**
- * 模型配置列表 / 保存 / 删除 / 获取模型
+ * 大语言模型的配置列表 / 保存 / 删除
  *
+ * 只读写 provider.json 的 llm 一组；视觉 / 音频以后各有一份同形状的 hook。
  * 所有 providerApi 调用都兜住 reject，不让调用方永远挂在等待里。
  */
-export function useProviderConfig(): UseProviderConfigResult {
-  const [providers, setProviders] = useState<ProviderEntry[]>([])
+export function useLlmProviderConfig(): UseLlmProviderConfigResult {
+  const [providers, setProviders] = useState<LlmProviderEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -65,9 +60,9 @@ export function useProviderConfig(): UseProviderConfigResult {
   }, [refresh])
 
   const save = useCallback(
-    async (kind: ProviderKind, draft: ProviderDraft): Promise<string | null> => {
+    async (draft: LlmProviderEntryInput): Promise<string | null> => {
       try {
-        const res = await providerApi.save({ kind, entry: draft })
+        const res = await providerApi.save({ kind: LLM_KIND, entry: draft })
         if (!res.success) return res.error
         await refresh()
         return null
@@ -93,14 +88,12 @@ export function useProviderConfig(): UseProviderConfigResult {
   )
 
   const fetchModels = useCallback(
-    (request: ProviderFetchModelsReq): Promise<ProviderFetchModelsRes> =>
-      providerApi.fetchModels(request),
+    (request: LlmFetchModelsReq): Promise<LlmFetchModelsRes> => providerApi.fetchModels(request),
     []
   )
 
   const testModel = useCallback(
-    (request: ProviderTestModelReq): Promise<ProviderTestModelRes> =>
-      providerApi.testModel(request),
+    (request: LlmTestModelReq): Promise<LlmTestModelRes> => providerApi.testModel(request),
     []
   )
 

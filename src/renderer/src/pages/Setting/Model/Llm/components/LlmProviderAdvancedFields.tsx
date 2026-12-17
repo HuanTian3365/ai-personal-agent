@@ -17,8 +17,8 @@ interface Props {
   onChangeDefaultMaxTokens: (value: string) => void
 }
 
-/** 模型配置弹窗「高级」区 | 默认上下文窗口 / 默认最大输出 */
-export default function ModelProviderAdvancedFields({
+/** 大语言模型表单「高级」区 | 默认上下文窗口 / 默认最大输出 */
+export default function LlmProviderAdvancedFields({
   defaultContextWindow,
   onChangeDefaultContextWindow,
   defaultMaxTokens,

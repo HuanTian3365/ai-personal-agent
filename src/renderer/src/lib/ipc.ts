@@ -30,11 +30,11 @@ import type {
   GroupFolderReq,
   GroupRenameReq,
   GroupReorderReq,
+  LlmFetchModelsReq,
+  LlmTestModelReq,
   MessageListReq,
   ProviderDeleteReq,
-  ProviderFetchModelsReq,
   ProviderSaveReq,
-  ProviderTestModelReq,
   StatusFocusGroupReq,
   StatusScrollUpdateReq,
   StatusSessionArchiveReq,
@@ -135,7 +135,7 @@ export const providerApi = {
   /** 删除一条模型配置 */
   delete: (request: ProviderDeleteReq) => window.api.provider.delete(request),
   /** 按协议拉模型列表 | 不落盘 */
-  fetchModels: (request: ProviderFetchModelsReq) => window.api.provider.fetchModels(request),
+  fetchModels: (request: LlmFetchModelsReq) => window.api.provider.fetchModels(request),
   /** 按协议测试一个模型 | 发一条极短请求 */
-  testModel: (request: ProviderTestModelReq) => window.api.provider.testModel(request)
+  testModel: (request: LlmTestModelReq) => window.api.provider.testModel(request)
 }

@@ -2,21 +2,18 @@ import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import { PlusIcon, TrashIcon } from 'lucide-react'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderReasoningEffort } from '@shared/types/config/provider'
+import type { LlmProviderReasoningEffort } from '@shared/types/config/provider'
 
 interface Props {
   /** 当前档位列表 | 空 = 该模型不支持思考强度 */
-  efforts: ProviderReasoningEffort[]
+  efforts: LlmProviderReasoningEffort[]
   /** 档位变化 */
-  onChange: (efforts: ProviderReasoningEffort[]) => void
+  onChange: (efforts: LlmProviderReasoningEffort[]) => void
 }
 
 /** 思考强度选项列表编辑器：每行 = 显示名 + 发送值 + 删除；底部「添加档位」 */
-export default function ModelReasoningEffortEditor({
-  efforts,
-  onChange
-}: Props): React.JSX.Element {
-  function updateEffort(index: number, patch: Partial<ProviderReasoningEffort>): void {
+export default function LlmReasoningEffortEditor({ efforts, onChange }: Props): React.JSX.Element {
+  function updateEffort(index: number, patch: Partial<LlmProviderReasoningEffort>): void {
     onChange(efforts.map((effort, at) => (at === index ? { ...effort, ...patch } : effort)))
   }
 

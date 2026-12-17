@@ -2,19 +2,19 @@ import { useMemo, useState } from 'react'
 import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderModelCandidate } from '@shared/types/ipcContract'
+import type { LlmModelCandidate } from '@shared/types/ipcContract'
 
 interface Props {
   /** 候选模型 */
-  candidates: ProviderModelCandidate[]
+  candidates: LlmModelCandidate[]
   /** 已选模型 id 集合（决定勾选状态） */
   selectedIds: ReadonlySet<string>
   /** 勾选 / 取消勾选 */
-  onToggle: (candidate: ProviderModelCandidate) => void
+  onToggle: (candidate: LlmModelCandidate) => void
 }
 
 /** 获取模型结果：按钮下方展开的可搜索多选面板（不弹窗） */
-export default function ModelPickerPanel({
+export default function LlmModelPickerPanel({
   candidates,
   selectedIds,
   onToggle

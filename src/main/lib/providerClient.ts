@@ -8,10 +8,11 @@
  * - anthropic-messages: GET {baseUrl}/v1/models；POST {baseUrl}/v1/messages + x-api-key + anthropic-version: 2023-06-01
  *   （官方文档 https://platform.claude.com/docs/en/api/models/list 核实：返回 data[].id / display_name）
  */
-import type { ProviderProtocol } from '@shared/types/config/provider'
-import type { ProviderModelCandidate } from '@shared/types/ipcContract'
+import type { LlmProviderProtocol } from '@shared/types/config/provider'
+import type { LlmModelCandidate } from '@shared/types/ipcContract'
 import type { Result } from '@shared/types/result'
 import { isRecord } from '@main/utils/input'
+import { errorText } from '@main/utils/error'
 
 /** 拉模型列表超时（ms） */
 const FETCH_MODELS_TIMEOUT_MS = 15000
@@ -21,13 +22,13 @@ const TEST_MODEL_TIMEOUT_MS = 30000
 const ANTHROPIC_VERSION = '2023-06-01'
 
 export interface FetchModelsInput {
-  protocol: ProviderProtocol
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
 }
 
 export interface TestModelInput {
-  protocol: ProviderProtocol
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
   modelId: string
@@ -49,7 +50,7 @@ interface TestRequestSpec {
 /**
  * 协议适配 | 每个协议一份 URL / 请求头 / 测试请求构造
  *
- * 新增协议时 Record<ProviderProtocol, ...> 会要求在这里补一份。
+ * 新增协议时 Record<LlmProviderProtocol, ...> 会要求在这里补一份。
  */
 interface ProtocolAdapter {
   /** 拉模型列表的 URL */
@@ -120,7 +121,7 @@ function createAnthropicAdapter(): ProtocolAdapter {
 }
 
 /** 协议适配表 | 新增协议时 typecheck 会要求在这里补一份 */
-const PROTOCOL_ADAPTERS: Record<ProviderProtocol, ProtocolAdapter> = {
+const PROTOCOL_ADAPTERS: Record<LlmProviderProtocol, ProtocolAdapter> = {
   'openai-completions': createOpenAiChatAdapter(),
   'openai-responses': createOpenAiResponsesAdapter(),
   'anthropic-messages': createAnthropicAdapter()
@@ -185,8 +186,7 @@ async function requestProviderText(
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return { ok: false, error: `${actionLabel}超时（${timeoutMs / 1000} 秒）` }
     }
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: `${actionLabel}失败：${message}` }
+    return { ok: false, error: errorText(actionLabel, error) }
   }
   return { ok: true, status: response.status, text }
 }
@@ -208,9 +208,9 @@ function parseJsonText(text: string): { ok: true; payload: unknown } | { ok: fal
 }
 
 /** 解析模型列表响应：取 data[].id，name 优先 display_name，没有用 id；按 id 去重 */
-function parseModelsPayload(payload: unknown): ProviderModelCandidate[] | null {
+function parseModelsPayload(payload: unknown): LlmModelCandidate[] | null {
   if (!isRecord(payload) || !Array.isArray(payload.data)) return null
-  const models: ProviderModelCandidate[] = []
+  const models: LlmModelCandidate[] = []
   const seen = new Set<string>()
   for (const item of payload.data) {
     if (!isRecord(item) || typeof item.id !== 'string' || item.id.trim() === '') continue
@@ -229,7 +229,7 @@ function parseModelsPayload(payload: unknown): ProviderModelCandidate[] | null {
 /** 按协议拉模型列表 | 不落盘；失败带原因给界面 */
 export async function fetchProviderModels(
   input: FetchModelsInput
-): Promise<Result<ProviderModelCandidate[]>> {
+): Promise<Result<LlmModelCandidate[]>> {
   const adapter = PROTOCOL_ADAPTERS[input.protocol]
   const request = await requestProviderText(
     adapter.buildModelsUrl(input.baseUrl),

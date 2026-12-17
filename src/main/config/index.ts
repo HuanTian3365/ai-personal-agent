@@ -20,12 +20,12 @@ export {
   validateProviderBaseUrl
 } from './file/provider'
 export type {
-  ProviderState,
-  ProviderEntry,
-  ProviderEntryInput,
-  ProviderModel,
+  LlmProviderEntry,
+  LlmProviderEntryInput,
+  LlmProviderModel,
+  LlmProviderProtocol,
   ProviderKind,
-  ProviderProtocol
+  ProviderState
 } from '@shared/types/config/provider'
 export {
   STATUS_PATH,

@@ -1,24 +1,24 @@
 import { useState } from 'react'
-import type { ProviderProtocol } from '@shared/types/config/provider'
+import { errorMessage } from '@renderer/utils/error'
+import type { LlmProviderProtocol } from '@shared/types/config/provider'
 import type {
-  ProviderFetchModelsReq,
-  ProviderFetchModelsRes,
-  ProviderModelCandidate
+  LlmFetchModelsReq,
+  LlmFetchModelsRes,
+  LlmModelCandidate
 } from '@shared/types/ipcContract'
-import { errorMessage } from './useProviderConfig'
 
-interface UseProviderFetchModelsParams {
+interface UseLlmFetchModelsParams {
   /** 当前表单的连接信息 */
-  protocol: ProviderProtocol
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
   /** 按协议拉模型列表 | 不落盘 */
-  onFetchModels: (request: ProviderFetchModelsReq) => Promise<ProviderFetchModelsRes>
+  onFetchModels: (request: LlmFetchModelsReq) => Promise<LlmFetchModelsRes>
 }
 
-export interface UseProviderFetchModelsResult {
+export interface UseLlmFetchModelsResult {
   /** 候选模型 | null = 面板还没展开 */
-  candidates: ProviderModelCandidate[] | null
+  candidates: LlmModelCandidate[] | null
   /** 正在拉模型列表 */
   isFetching: boolean
   /** 拉模型列表失败原因 | null = 没出错 */
@@ -28,19 +28,18 @@ export interface UseProviderFetchModelsResult {
 }
 
 /**
- * 「获取模型」的状态与调用 | 失败保留已有候选，异常兜住并显示，loading 一定复位
+ * 大语言模型「获取模型」的状态与调用
+ *
+ * 失败保留已有候选，异常兜住并显示，loading 一定复位。
  */
-export function useProviderFetchModels({
+export function useLlmFetchModels({
   protocol,
   baseUrl,
   apiKey,
   onFetchModels
-}: UseProviderFetchModelsParams): UseProviderFetchModelsResult {
-  /** 拉回的候选模型 | null = 面板还没展开 */
-  const [candidates, setCandidates] = useState<ProviderModelCandidate[] | null>(null)
-  /** 正在拉模型列表 */
+}: UseLlmFetchModelsParams): UseLlmFetchModelsResult {
+  const [candidates, setCandidates] = useState<LlmModelCandidate[] | null>(null)
   const [isFetching, setIsFetching] = useState(false)
-  /** 拉模型列表失败原因 | null = 没出错 */
   const [fetchError, setFetchError] = useState<string | null>(null)
 
   async function handleFetchModels(): Promise<void> {

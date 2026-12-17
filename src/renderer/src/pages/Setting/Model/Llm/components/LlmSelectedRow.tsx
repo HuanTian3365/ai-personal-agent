@@ -10,28 +10,28 @@ import { Input } from '@renderer/components/ui/input'
 import { ChevronDownIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { UI_ACTIONS, UI_ROLES } from '@renderer/constants/uiMark'
-import type { ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
-import type { ProviderTestModelReq, ProviderTestModelRes } from '@shared/types/ipcContract'
-import { formatTokenCount, parseTokenCount } from '../tokenCount'
-import { errorMessage } from '../hooks/useProviderConfig'
-import ModelReasoningEffortEditor from './ModelReasoningEffortEditor'
+import { errorMessage } from '@renderer/utils/error'
+import { formatTokenLimit, parseTokenLimit } from '@renderer/utils/tokenLimit'
+import type { LlmProviderModel, LlmProviderProtocol } from '@shared/types/config/provider'
+import type { LlmTestModelReq, LlmTestModelRes } from '@shared/types/ipcContract'
+import LlmReasoningEffortEditor from './LlmReasoningEffortEditor'
 
 interface Props {
   /** 这一行的模型 */
-  model: ProviderModel
+  model: LlmProviderModel
   /** 行内输入框 id 后缀 | 同一弹窗里多行不撞 */
   index: number
   /** 继承到的 provider 级默认值 | 输入框留空时 placeholder 显示它 */
   inheritedContextWindow: number
   inheritedMaxTokens: number
   /** 修改该模型的字段 */
-  onChange: (patch: Partial<ProviderModel>) => void
+  onChange: (patch: Partial<LlmProviderModel>) => void
   /** 当前表单的连接信息 | 测试用（不用先保存） */
-  protocol: ProviderProtocol
+  protocol: LlmProviderProtocol
   baseUrl: string
   apiKey: string
   /** 按协议测试该模型 | 直接转发 Result */
-  onTestModel: (request: ProviderTestModelReq) => Promise<ProviderTestModelRes>
+  onTestModel: (request: LlmTestModelReq) => Promise<LlmTestModelRes>
 }
 
 /** 每个模型的测试状态 | 只活在行内 */
@@ -41,7 +41,7 @@ type ModelTestState =
   | { status: 'error'; message: string }
 
 /** 已选模型列表里的一行 | 显示名/id、展开配置、复制模型 ID、测试与行内结果、思考强度 */
-export default function ModelSelectedRow({
+export default function LlmSelectedRow({
   model,
   index,
   inheritedContextWindow,
@@ -58,7 +58,7 @@ export default function ModelSelectedRow({
 
   /** token 输入：空 = 继承 provider 默认；带 K/M 的数字转成 token 数；非法忽略（受控值不变） */
   function handleNumberChange(field: 'contextWindow' | 'maxTokens', raw: string): void {
-    const parsed = parseTokenCount(raw)
+    const parsed = parseTokenLimit(raw)
     if (parsed === undefined) return
     onChange(
       field === 'contextWindow'
@@ -156,9 +156,9 @@ export default function ModelSelectedRow({
                   id={`model-context-${index}`}
                   inputMode="numeric"
                   value={
-                    model.contextWindow === undefined ? '' : formatTokenCount(model.contextWindow)
+                    model.contextWindow === undefined ? '' : formatTokenLimit(model.contextWindow)
                   }
-                  placeholder={formatTokenCount(inheritedContextWindow)}
+                  placeholder={formatTokenLimit(inheritedContextWindow)}
                   onChange={(e) => handleNumberChange('contextWindow', e.target.value)}
                 />
               </Field>
@@ -167,13 +167,13 @@ export default function ModelSelectedRow({
                 <Input
                   id={`model-max-tokens-${index}`}
                   inputMode="numeric"
-                  value={model.maxTokens === undefined ? '' : formatTokenCount(model.maxTokens)}
-                  placeholder={formatTokenCount(inheritedMaxTokens)}
+                  value={model.maxTokens === undefined ? '' : formatTokenLimit(model.maxTokens)}
+                  placeholder={formatTokenLimit(inheritedMaxTokens)}
                   onChange={(e) => handleNumberChange('maxTokens', e.target.value)}
                 />
               </Field>
             </div>
-            <ModelReasoningEffortEditor
+            <LlmReasoningEffortEditor
               efforts={model.reasoningEfforts ?? []}
               onChange={(efforts) =>
                 onChange({ reasoningEfforts: efforts.length > 0 ? efforts : undefined })

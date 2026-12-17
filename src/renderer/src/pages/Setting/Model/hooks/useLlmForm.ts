@@ -1,36 +1,40 @@
 import { useState } from 'react'
-import type { ProviderEntry, ProviderModel, ProviderProtocol } from '@shared/types/config/provider'
+import { errorMessage } from '@renderer/utils/error'
+import { formatTokenLimit, parseTokenLimit } from '@renderer/utils/tokenLimit'
 import {
-  DEFAULT_CONTEXT_WINDOW,
-  DEFAULT_MAX_TOKENS,
-  DEFAULT_REASONING_EFFORTS
+  DEFAULT_LLM_CONTEXT_WINDOW,
+  DEFAULT_LLM_MAX_TOKENS,
+  DEFAULT_LLM_REASONING_EFFORTS
 } from '@shared/types/config/provider'
-import type { ProviderModelCandidate } from '@shared/types/ipcContract'
-import { formatTokenCount, parseTokenCount } from '../tokenCount'
-import { PROTOCOL_OPTIONS } from '../protocols'
-import { errorMessage } from './useProviderConfig'
-import type { ProviderDraft } from './useProviderConfig'
+import type {
+  LlmProviderEntry,
+  LlmProviderEntryInput,
+  LlmProviderModel,
+  LlmProviderProtocol
+} from '@shared/types/config/provider'
+import type { LlmModelCandidate } from '@shared/types/ipcContract'
+import { LLM_PROTOCOL_OPTIONS } from '../Llm/protocols'
 
-interface UseProviderFormParams {
+interface UseLlmFormParams {
   /** 编辑的条目 | null = 新增 */
-  entry: ProviderEntry | null
+  entry: LlmProviderEntry | null
   onOpenChange: (open: boolean) => void
-  onSubmit: (draft: ProviderDraft) => Promise<string | null>
+  onSubmit: (draft: LlmProviderEntryInput) => Promise<string | null>
 }
 
-export interface UseProviderFormResult {
+export interface UseLlmFormResult {
   /** 基本信息 */
   name: string
   setName: (value: string) => void
-  protocol: ProviderProtocol
-  setProtocol: (value: ProviderProtocol) => void
+  protocol: LlmProviderProtocol
+  setProtocol: (value: LlmProviderProtocol) => void
   baseUrl: string
   setBaseUrl: (value: string) => void
   apiKey: string
   setApiKey: (value: string) => void
   /** 已选模型 */
-  models: ProviderModel[]
-  setModels: (models: ProviderModel[]) => void
+  models: LlmProviderModel[]
+  setModels: (models: LlmProviderModel[]) => void
   selectedIds: ReadonlySet<string>
   /** 高级区输入文本（数字 / K / M；留空用默认） */
   defaultContextWindow: string
@@ -44,40 +48,36 @@ export interface UseProviderFormResult {
   formError: string | null
   isSaving: boolean
   /** 勾选 / 取消勾选候选 */
-  handleToggleCandidate: (candidate: ProviderModelCandidate) => void
-  /** 点「保存」 */
+  handleToggleCandidate: (candidate: LlmModelCandidate) => void
+  /** 点「保存」| 先校验高级区两个输入，再交给 onSubmit */
   handleSave: () => Promise<void>
 }
 
 /**
- * 模型配置弹窗的表单状态与提交 | 每次打开由父组件重挂载，state 初始值取自 entry
+ * 大语言模型配置弹窗的表单状态与提交 | 每次打开由父组件重挂载，state 初始值取自 entry
  *
  * 所有 API 调用都兜住 reject，异常显示在弹窗原有错误位、loading 一定复位。
  */
-export function useProviderForm({
-  entry,
-  onOpenChange,
-  onSubmit
-}: UseProviderFormParams): UseProviderFormResult {
+export function useLlmForm({ entry, onOpenChange, onSubmit }: UseLlmFormParams): UseLlmFormResult {
   /** 名称 */
   const [name, setName] = useState(entry?.name ?? '')
   /** 协议 | 新增默认选第一项 */
-  const [protocol, setProtocol] = useState<ProviderProtocol>(
-    entry?.protocol ?? PROTOCOL_OPTIONS[0].value
+  const [protocol, setProtocol] = useState<LlmProviderProtocol>(
+    entry?.protocol ?? LLM_PROTOCOL_OPTIONS[0].value
   )
   /** API 地址 */
   const [baseUrl, setBaseUrl] = useState(entry?.baseUrl ?? '')
   /** API 密钥 | 编辑时回填，默认掩码 */
   const [apiKey, setApiKey] = useState(entry?.apiKey ?? '')
   /** 已选模型 | 编辑时回填 */
-  const [models, setModels] = useState<ProviderModel[]>(entry?.models ?? [])
+  const [models, setModels] = useState<LlmProviderModel[]>(entry?.models ?? [])
   /** 默认上下文窗口 | 输入文本，支持数字 / K / M；留空用默认 */
   const [defaultContextWindow, setDefaultContextWindow] = useState(
-    entry === null ? '' : formatTokenCount(entry.defaultContextWindow)
+    entry === null ? '' : formatTokenLimit(entry.defaultContextWindow)
   )
   /** 默认最大输出 | 输入文本，支持数字 / K / M；留空用默认 */
   const [defaultMaxTokens, setDefaultMaxTokens] = useState(
-    entry === null ? '' : formatTokenCount(entry.defaultMaxTokens)
+    entry === null ? '' : formatTokenLimit(entry.defaultMaxTokens)
   )
   /** 保存失败的原因 | null = 没出错 */
   const [formError, setFormError] = useState<string | null>(null)
@@ -88,19 +88,19 @@ export function useProviderForm({
   const selectedIds = new Set(models.map((model) => model.id))
 
   /** 解析高级区两个输入 | undefined = 非法，null = 留空（用默认） */
-  const parsedDefaultContextWindow = parseTokenCount(defaultContextWindow)
-  const parsedDefaultMaxTokens = parseTokenCount(defaultMaxTokens)
+  const parsedDefaultContextWindow = parseTokenLimit(defaultContextWindow)
+  const parsedDefaultMaxTokens = parseTokenLimit(defaultMaxTokens)
   /** 模型行 placeholder 用的继承值 | 非法 / 留空时回落到默认 */
   const inheritedContextWindow =
     parsedDefaultContextWindow === undefined || parsedDefaultContextWindow === null
-      ? DEFAULT_CONTEXT_WINDOW
+      ? DEFAULT_LLM_CONTEXT_WINDOW
       : parsedDefaultContextWindow
   const inheritedMaxTokens =
     parsedDefaultMaxTokens === undefined || parsedDefaultMaxTokens === null
-      ? DEFAULT_MAX_TOKENS
+      ? DEFAULT_LLM_MAX_TOKENS
       : parsedDefaultMaxTokens
 
-  function handleToggleCandidate(candidate: ProviderModelCandidate): void {
+  function handleToggleCandidate(candidate: LlmModelCandidate): void {
     if (selectedIds.has(candidate.id)) {
       setModels((current) => current.filter((model) => model.id !== candidate.id))
       return
@@ -111,7 +111,7 @@ export function useProviderForm({
         id: candidate.id,
         name: candidate.name,
         // 新建模型默认带 4 项预设：默认(null) / Low / High / Max
-        reasoningEfforts: DEFAULT_REASONING_EFFORTS.map((effort) => ({ ...effort }))
+        reasoningEfforts: DEFAULT_LLM_REASONING_EFFORTS.map((effort) => ({ ...effort }))
       }
     ])
   }
@@ -137,8 +137,8 @@ export function useProviderForm({
         baseUrl,
         apiKey,
         models,
-        defaultContextWindow: parsedDefaultContextWindow ?? DEFAULT_CONTEXT_WINDOW,
-        defaultMaxTokens: parsedDefaultMaxTokens ?? DEFAULT_MAX_TOKENS
+        defaultContextWindow: parsedDefaultContextWindow ?? DEFAULT_LLM_CONTEXT_WINDOW,
+        defaultMaxTokens: parsedDefaultMaxTokens ?? DEFAULT_LLM_MAX_TOKENS
       })
       if (error !== null) {
         setFormError(error)

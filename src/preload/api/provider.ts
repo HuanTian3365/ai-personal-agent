@@ -1,15 +1,15 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
+  LlmFetchModelsReq,
+  LlmFetchModelsRes,
+  LlmTestModelReq,
+  LlmTestModelRes,
   ProviderDeleteReq,
   ProviderDeleteRes,
-  ProviderFetchModelsReq,
-  ProviderFetchModelsRes,
   ProviderListRes,
   ProviderSaveReq,
-  ProviderSaveRes,
-  ProviderTestModelReq,
-  ProviderTestModelRes
+  ProviderSaveRes
 } from '@shared/types/ipcContract'
 
 /** 模型配置通道 | 入参统一一个对象，返回 Result */
@@ -19,9 +19,9 @@ const providerApi = {
     ipcRenderer.invoke(IPC.provider.save, request),
   delete: (request: ProviderDeleteReq): Promise<ProviderDeleteRes> =>
     ipcRenderer.invoke(IPC.provider.delete, request),
-  fetchModels: (request: ProviderFetchModelsReq): Promise<ProviderFetchModelsRes> =>
+  fetchModels: (request: LlmFetchModelsReq): Promise<LlmFetchModelsRes> =>
     ipcRenderer.invoke(IPC.provider.fetchModels, request),
-  testModel: (request: ProviderTestModelReq): Promise<ProviderTestModelRes> =>
+  testModel: (request: LlmTestModelReq): Promise<LlmTestModelRes> =>
     ipcRenderer.invoke(IPC.provider.testModel, request)
 }
 
