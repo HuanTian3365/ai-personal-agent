@@ -59,7 +59,7 @@ export default function SidebarHeader({
         <SidebarMenuItem>
           <SidebarMenuButton
             disabled={isLoading}
-            className="bg-[#aaaaaa33] mt-4"
+            className="bg-[#aaaaaa33] mt-4 mb-4"
             data-action={UI_ACTIONS.conversationCreate.name}
             onClick={handleCreate}
           >

@@ -31,7 +31,7 @@ export default function WorkspaceHeader({
   onUpdateView
 }: Props): React.JSX.Element {
   return (
-    <SidebarGroupLabel>
+    <SidebarGroupLabel className="pr-1">
       <div className="w-full flex justify-between items-center">
         {title}
         <div className="flex justify-end items-center gap-2">
