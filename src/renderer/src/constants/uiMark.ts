@@ -114,6 +114,10 @@ export const UI_ACTIONS = {
   settingsOpen: {
     name: 'settings-open'
   },
+  /** 设置页 tab | 值走 data-hy-tab */
+  settingsTabSelect: {
+    name: 'settings-tab-select'
+  },
   /** 侧栏折叠把手 */
   sidebarToggle: {
     name: 'sidebar-toggle'
@@ -221,6 +225,10 @@ export const UI_ROLES = {
   composerPanel: 'composer-panel',
   /** 聊天页 tab 条 */
   chatTabList: 'chat-tab-list',
+  /** 设置页 tab 条 */
+  settingsTabList: 'settings-tab-list',
+  /** 设置页 tab 内容区 */
+  settingsPanel: 'settings-panel',
   /** 新会话 hero 区（logo + 标题；输入框在它下方） */
   chatHero: 'chat-hero',
   /** 弹窗面板 | 四个弹窗共用，靠内部 submit action 区分 */
