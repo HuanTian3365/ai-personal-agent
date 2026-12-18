@@ -1,5 +1,5 @@
-import { useLlmFetchModels } from '../../hooks/useLlmFetchModels'
-import { useLlmForm } from '../../hooks/useLlmForm'
+import { useLlmFetchModels } from '../hooks/useLlmFetchModels'
+import { useLlmForm } from '../hooks/useLlmForm'
 import type { LlmProviderEntry, LlmProviderEntryInput } from '@shared/types/config/provider'
 import type {
   LlmFetchModelsReq,

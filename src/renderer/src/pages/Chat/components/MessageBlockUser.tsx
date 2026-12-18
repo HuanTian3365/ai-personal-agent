@@ -4,7 +4,7 @@ import { Bubble, BubbleContent } from '@renderer/components/ui/bubble'
 import { Button } from '@renderer/components/ui/button'
 import { CopyIcon } from 'lucide-react'
 import { cn } from 'cn'
-import { formatClock } from '@renderer/utils/format'
+import { formatClock } from '@renderer/utils/time'
 import { copyText } from '@renderer/lib/copy'
 import { UI_ACTIONS } from '@renderer/constants/uiMark'
 

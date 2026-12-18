@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { errorMessage } from '@renderer/utils/error'
-import { formatTokenLimit, parseTokenLimit } from '@renderer/utils/tokenLimit'
+import { formatTokenLimit, parseTokenLimit } from '@renderer/utils/token'
 import {
   DEFAULT_LLM_CONTEXT_WINDOW,
   DEFAULT_LLM_MAX_TOKENS,
@@ -13,7 +13,7 @@ import type {
   LlmProviderProtocol
 } from '@shared/types/config/provider'
 import type { LlmModelCandidate } from '@shared/types/ipcContract'
-import { LLM_PROTOCOL_OPTIONS } from '../Llm/protocols'
+import { LLM_PROTOCOL_OPTIONS } from '../protocols'
 
 interface UseLlmFormParams {
   /** 编辑的条目 | null = 新增 */

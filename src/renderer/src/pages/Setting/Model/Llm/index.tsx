@@ -6,7 +6,7 @@ import type { LlmProviderEntry } from '@shared/types/config/provider'
 import ModelProviderDeleteDialog from '../components/ModelProviderDeleteDialog'
 import ModelProviderListShell from '../components/ModelProviderListShell'
 import ModelSectionHeader from '../components/ModelSectionHeader'
-import { useLlmProviderConfig } from '../hooks/useLlmProviderConfig'
+import { useLlmProviderConfig } from './hooks/useLlmProviderConfig'
 import LlmProviderDialog from './components/LlmProviderDialog'
 import LlmProviderList from './components/LlmProviderList'
 

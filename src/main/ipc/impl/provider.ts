@@ -2,11 +2,11 @@
  * 模型配置的 IPC 入口
  *
  * 这里只做「入参是不是这个形状」的收窄；业务规则（协议取值、地址格式、模型字段范围）
- * 由存储层 `main/config/file/provider.ts` 维护，拉模型 / 测试模型交给 `main/lib/providerClient.ts`。
+ * 由存储层 `main/config/file/provider.ts` 维护，拉模型 / 测试模型交给 `main/lib/llmProviderClient.ts`。
  */
 import { IPC } from '../../../shared/ipc'
 import { providerDelete, providerList, providerSave, validateProviderBaseUrl } from '../../config'
-import { fetchProviderModels, testProviderModel } from '@main/lib/providerClient'
+import { fetchLlmModels, testLlmModel } from '@main/lib/llmProviderClient'
 import { objectInput } from '@main/utils/input'
 import { LLM_PROTOCOLS, PROVIDER_KINDS } from '@shared/types/config/provider'
 import type {
@@ -158,7 +158,7 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
     if (fields === null) return { success: false, error: '入参必须是对象' }
     const connection = readLlmConnectionInput(fields)
     if (!connection.success) return connection
-    return fetchProviderModels(connection.data)
+    return fetchLlmModels(connection.data)
   })
 
   ipcMain.handle(IPC.provider.testModel, async (_event, request: unknown) => {
@@ -170,6 +170,6 @@ export default function registerProviderIpc(ipcMain: Electron.IpcMain): void {
     if (typeof modelId !== 'string' || modelId.trim() === '') {
       return { success: false, error: '模型id不合法' }
     }
-    return testProviderModel({ ...connection.data, modelId: modelId.trim() })
+    return testLlmModel({ ...connection.data, modelId: modelId.trim() })
   })
 }
